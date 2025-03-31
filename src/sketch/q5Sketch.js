@@ -663,7 +663,10 @@ function sketch(q) {
         canvas.canvas.style.position = 'fixed';
         canvas.canvas.style.top = '0';
         canvas.canvas.style.left = '0';
-        canvas.canvas.style.zIndex = '-1'; // Behind content, just like p5 version
+        canvas.canvas.style.width = '100%';
+        canvas.canvas.style.height = '100%';
+        canvas.canvas.style.zIndex = '1';
+        canvas.canvas.style.pointerEvents = 'none';
       }
       
       debug.info('Canvas created with 2D renderer and positioned correctly');
