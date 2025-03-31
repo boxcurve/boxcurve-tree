@@ -307,13 +307,6 @@ function initializeBoxcurveTree() {
     // Set canvas ID and positioning
     if (canvas && canvas.canvas) {
       canvas.canvas.id = 'treeCanvas';
-      canvas.canvas.style.position = 'fixed';
-      canvas.canvas.style.top = '0';
-      canvas.canvas.style.left = '0';
-      canvas.canvas.style.width = '100%';
-      canvas.canvas.style.height = '100%';
-      canvas.canvas.style.zIndex = '1';
-      canvas.canvas.style.pointerEvents = 'none';
     }
     
     // Set color mode to match float values used in q5 (0-1 instead of 0-255)
@@ -483,31 +476,6 @@ document.addEventListener('DOMContentLoaded', function() {
   document.body.style.margin = '0';
   document.body.style.padding = '0';
   document.body.style.minHeight = '500vh';
-  
-  // Add necessary CSS to ensure proper canvas positioning
-  const style = document.createElement('style');
-  style.innerHTML = `
-    #treeCanvas {
-      position: fixed !important;
-      top: 0 !important;
-      left: 0 !important;
-      width: 100% !important;
-      height: 100% !important;
-      z-index: 1 !important;
-      pointer-events: none !important;
-    }
-    #scroller {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 500vh;
-      z-index: 0;
-      background: transparent;
-      pointer-events: none;
-    }
-  `;
-  document.head.appendChild(style);
   
   // Initialize the Q5 Boxcurve Tree
   initializeBoxcurveTree();

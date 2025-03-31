@@ -1,0 +1,54 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  padding: 0;
+  font-family: 'Arial', sans-serif;
+  background: #ffffff;
+}
+h1 {
+  position: fixed;
+  top: 20px;
+  left: 20px;
+  color: #221F20;
+  z-index: 10;
+  font-size: 24px;
+  font-weight: 300;
+  background: rgba(255, 255, 255, 0.7);
+  padding: 10px 20px;
+  border-radius: 4px;
+  margin: 0;
+}
+.info-text {
+  position: fixed;
+  bottom: 20px;
+  left: 20px;
+  color: #221F20;
+  z-index: 10;
+  font-size: 16px;
+  background: rgba(255, 255, 255, 0.7);
+  padding: 10px 20px;
+  border-radius: 4px;
+  max-width: 400px;
+}
+
+#treeCanvas {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  z-index: 1 !important;
+  pointer-events: none !important;
+}
+#scroller {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 500vh;
+  z-index: 0;
+  background: transparent;
+  pointer-events: none;
+} 
