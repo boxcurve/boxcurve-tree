@@ -888,9 +888,6 @@ function sketch(q) {
       // Apply transformations and draw the tree
       q.push();
       
-      // Translate to center of canvas
-      q.translate(q.width / 2, q.height / 2);
-      
       // Add position offsets based on config
       const xPos = map(window.config.xPosition, 0, 100, -q.width / 2, q.width / 2);
       const yPos = map(window.config.yPosition, 0, 100, -q.height / 2, q.height / 2);
