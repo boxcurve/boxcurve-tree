@@ -37,7 +37,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
 // Wait for both DOM and config to be ready
 function initializeSketch() {
-  console.log('Initializing sketch...');
+  console.log('Initializing p5 sketch...');
   console.log('window.config:', window.config);
   if (window.config) {
     console.log('Creating p5 instance...');
@@ -48,12 +48,6 @@ function initializeSketch() {
     setTimeout(initializeSketch, 100);
   }
 }
-
-// Initialize when DOM is ready
-window.addEventListener('load', function() {
-  console.log('Window loaded');
-  initializeSketch();
-});
 
 // Define the sketch
 function sketch(p) {
@@ -790,4 +784,7 @@ function sketch(p) {
     needsUpdate = true;
     lastScrollY = window.scrollY;
   });
-} 
+}
+
+// Export the initialization function
+export { initializeSketch }; 

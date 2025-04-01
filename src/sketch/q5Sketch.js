@@ -1,4 +1,5 @@
 import { lerp, constrain, map } from '../utils/helpers.js';
+import { rgbToHex, hexToRgb } from '../utils/helpers.js'; // Add color helpers
 
 // Global q5.js instance
 let q5Instance;
