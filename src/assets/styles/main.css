@@ -2,7 +2,7 @@ body {
   margin: 0;
   padding: 0;
   overflow-x: hidden;
-  background: #ffffff;
+  background-color: #ffffff;
   font-family: 'Poppins', sans-serif;
 }
 
@@ -11,6 +11,9 @@ body {
   top: 0;
   left: 0;
   z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 .content {
@@ -222,4 +225,29 @@ h3 {
   border: 1px solid #ccc;
   background-color: white;
   margin-left: 10px;
-} 
+}
+
+#renderMode {
+  width: 100%;
+  padding: 8px;
+  margin-bottom: 10px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  background-color: #f8f8f8;
+  font-size: 14px;
+}
+
+/* #webgpu-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  display: none; 
+}
+
+#q5-canvas {
+  display: block;
+  z-index: 1;
+} */ 

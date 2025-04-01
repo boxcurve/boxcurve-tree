@@ -654,53 +654,82 @@ function sketch(q) {
   q.setup = function() {
     debug.info('Q5 setup called');
     try {
-      // Create canvas with proper positioning - same dimensions as p5 version
-      const canvas = q.createCanvas(window.innerWidth, window.innerHeight);
-      
-      // Set canvas ID and positioning for consistency with p5 version
-      if (canvas && canvas.canvas) {
-        canvas.canvas.id = 'treeCanvas';
-        // Apply same styling as p5 version
-        canvas.canvas.style.position = 'fixed';
-        canvas.canvas.style.top = '0';
-        canvas.canvas.style.left = '0';
-        canvas.canvas.style.width = '100%';
-        canvas.canvas.style.height = '100%';
-        canvas.canvas.style.zIndex = '1';
-        canvas.canvas.style.pointerEvents = 'none';
+      // Create canvas - q5 might ignore ID settings, so we find it later
+      const canvasElement = q.createCanvas(window.innerWidth, window.innerHeight);
+      debug.info('q5 createCanvas executed. Returned element:', canvasElement);
+
+      // Attempt to find the actual canvas element created by q5
+      let actualCanvas = null;
+      // Try common q5 class name first
+      actualCanvas = document.querySelector('.q5Canvas'); 
+      if (!actualCanvas && canvasElement && canvasElement.elt) {
+        // Fallback to the element returned by createCanvas if it's a canvas
+        if (canvasElement.elt.tagName === 'CANVAS') {
+            actualCanvas = canvasElement.elt;
+            debug.info('Used canvasElement.elt as the canvas');
+        } else {
+             // Maybe q5 nests the canvas? Search within the returned element.
+             actualCanvas = canvasElement.elt.querySelector('canvas');
+             debug.info('Found canvas nested within canvasElement.elt');
+        }
       }
-      
-      debug.info('Canvas created with 2D renderer and positioned correctly');
-      
-      // Set color mode to match float values used in q5 (0-1 instead of 0-255)
+       if (!actualCanvas) {
+           // Last resort: find *any* canvas that doesn't have the p5 ID
+           const canvases = document.querySelectorAll('canvas');
+           for (let c of canvases) {
+               if (c.id !== 'treeCanvas') { // Avoid styling the p5 canvas if it exists
+                   actualCanvas = c;
+                   debug.info('Found canvas using generic selector (fallback).');
+                   break;
+               }
+           }
+       }
+
+      // Apply styles if we found a canvas
+      if (actualCanvas) {
+        debug.info('Applying fixed positioning styles to canvas:', actualCanvas);
+        actualCanvas.style.position = 'fixed';
+        actualCanvas.style.top = '0';
+        actualCanvas.style.left = '0';
+        actualCanvas.style.width = '100%';
+        actualCanvas.style.height = '100%';
+        actualCanvas.style.zIndex = '-1'; // Ensure it's behind content
+        actualCanvas.style.pointerEvents = 'none'; // Prevent interaction
+        debug.info('Canvas style after update:', actualCanvas.style.cssText);
+      } else {
+          debug.error('CRITICAL: Could not find the q5 canvas element to apply background styles.');
+      }
+
+      // Set color mode to RGB with values from 0 to 1 (floats)
       q.colorMode(q.RGB, 1);
-      
-      // Center rectangle mode for consistent drawing
+      debug.info('Color mode set to RGB (0-1)');
+
+      // Center rectangle mode for consistent drawing (optional but good practice)
       if (typeof q.rectMode === 'function') {
         q.rectMode(q.CENTER);
       }
-      
+
       q.noStroke();
-      
+
       // Initialize parameters
       lastFrameTime = performance.now();
-      
+
       // Load saved settings and set up UI
       loadSavedPreset();
       updateIntermediateColors();
       setupControlPanel();
-      
+
       // Force first update
       needsUpdate = true;
-      
-      // Show the control panel by default - matches p5 version
+
+      // Show the control panel by default
       const controlPanel = document.getElementById('controlPanel');
       const showPanelButton = document.getElementById('showPanel');
       if (controlPanel && showPanelButton) {
         controlPanel.style.display = 'block';
         showPanelButton.style.display = 'none';
       }
-      
+
       debug.info('Q5 setup completed successfully');
     } catch (error) {
       debug.error('Failed to complete Q5 setup:', error);
@@ -814,18 +843,11 @@ function sketch(q) {
       
       if (!needsUpdate) return;
       
-      // Start measuring rendering time
       const startTime = performance.now();
       squaresDrawn = 0;
-      
-      // Clear the canvas like p5.js does
-      if (typeof q.clear === 'function') {
-        q.clear(); // Use clear() if available
-      } else {
-        // Fall back to using background if clear isn't available
-        // For transparency support, use RGBA with alpha=0 (fully transparent)
-        q.background(1, 1, 1, 1); // White with full opacity in float-based color mode
-      }
+
+      // Clear the canvas with WHITE background (value 1 in RGB 0-1 mode)
+      q.background(1); 
       
       // Calculate scroll progress (0-1 based on page scroll position)
       const maxScroll = document.body.scrollHeight - window.innerHeight;
@@ -866,17 +888,15 @@ function sketch(q) {
       // Apply transformations and draw the tree
       q.push();
       
-      // First translate to center of canvas (q5 doesn't auto-center like p5 in WEBGL mode)
-      q.translate(q.width/2, q.height/2);
+      // Translate to center of canvas
+      q.translate(q.width / 2, q.height / 2);
       
-      // Then add position offsets - exactly like p5 version
-      const xPos = map(window.config.xPosition, 0, 100, -q.width/2, q.width/2);
-      const yPos = map(window.config.yPosition, 0, 100, -q.height/2, q.height/2);
+      // Add position offsets based on config
+      const xPos = map(window.config.xPosition, 0, 100, -q.width / 2, q.width / 2);
+      const yPos = map(window.config.yPosition, 0, 100, -q.height / 2, q.height / 2);
       q.translate(xPos, yPos);
       
-      // Apply 3D-like rotations in the same order as p5
-      // In q5 2D mode, only Z rotation works directly, but we can simulate X/Y rotation effects
-      // with scaling and additional transforms if needed in the future
+      // Apply 2D rotation (Z-axis)
       q.rotate(q.radians(window.config.rotationZ));
       
       // Scale based on zoom factor
