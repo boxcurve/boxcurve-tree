@@ -95,8 +95,8 @@ class SVGExporter {
       gradient.setAttribute('gradientTransform', 'rotate(90)');
       
       const stops = [
-        { offset: '0%', color: this.rgbToHex(window.config.baseColor) },
-        { offset: '100%', color: this.rgbToHex(window.config.brandColor) }
+        { offset: '0%', color: rgbToHex(window.config.baseColor) },
+        { offset: '100%', color: rgbToHex(window.config.brandColor) }
       ];
       
       stops.forEach(stop => {
@@ -168,13 +168,13 @@ class SVGExporter {
     if (window.config.fillType === 'gradient') {
       square.setAttribute('fill', 'url(#treeGradient)');
     } else if (window.config.fillType === 'solid') {
-      square.setAttribute('fill', this.rgbToHex(depth === 0 ? window.config.baseColor : window.config.brandColor));
+      square.setAttribute('fill', rgbToHex(depth === 0 ? window.config.baseColor : window.config.brandColor));
     } else {
       square.setAttribute('fill', 'none');
     }
     
     if (window.config.fillType === 'outline' || window.config.strokeWeight > 0) {
-      square.setAttribute('stroke', this.rgbToHex(window.config.brandColor));
+      square.setAttribute('stroke', rgbToHex(window.config.brandColor));
       square.setAttribute('stroke-width', window.config.strokeWeight);
     }
     
