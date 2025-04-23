@@ -111,18 +111,15 @@ class SVGExporter {
       console.log('Gradient definitions added');
       
       // Create main group for the tree with current transformations
-      const mainGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-      mainGroup.setAttribute('transform', `translate(${width/2} ${height/2})`);
-      
+      const xOffset = (window.config.xPosition - 50) / 100 * width;
+      const yOffset = (window.config.yPosition - 50) / 100 * height;
+      let transform = `translate(${width/2 + xOffset} ${height/2 + yOffset})`;
       // Apply current rotations
       if (window.config.rotationX || window.config.rotationY || window.config.rotationZ) {
-        const transform = `${mainGroup.getAttribute('transform')} 
-                         rotate(${window.config.rotationZ}) 
-                         rotateX(${window.config.rotationX}) 
-                         rotateY(${window.config.rotationY})`;
-        mainGroup.setAttribute('transform', transform);
-        console.log('Applied rotations:', transform);
+        transform += ` rotate(${window.config.rotationZ}) rotateX(${window.config.rotationX}) rotateY(${window.config.rotationY})`;
       }
+      const mainGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      mainGroup.setAttribute('transform', transform);
       
       // Generate tree structure using new recursive SVG logic
       const startSize = window.config.startingSize * scale;
