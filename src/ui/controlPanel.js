@@ -220,11 +220,9 @@ class ControlPanel {
       renderEngineSelect.addEventListener('change', function() {
         const newEngine = this.value;
         console.log('Changing render engine to:', newEngine);
-        
         // Set the new engine in config and localStorage
         updateConfig('renderEngine', newEngine);
         localStorage.setItem('renderEngine', newEngine);
-        
         // Reload page to apply the change
         window.location.reload();
       });

@@ -20,52 +20,62 @@ const debug = {
   }
 };
 
-// Initialize q5.js sketch
+// Add a default render engine to config if not present
+if (!window.config.renderEngine) window.config.renderEngine = 'q5';
+
+// Modify initializeQ5Sketch to select the engine
 async function initializeQ5Sketch() {
-  debug.info('Starting q5.js sketch initialization...');
-  
+  debug.info('Starting sketch initialization...');
   if (!window.config) {
     debug.warn('Config not found, waiting for config to be available...');
     setTimeout(initializeQ5Sketch, 100);
     return;
   }
-
   debug.info('Config found, proceeding with initialization...');
-  
-  // First check if Q5 is available
-  if (typeof Q5 === 'undefined') {
-    debug.error('Q5 library not found! Make sure q5.js is properly loaded.');
-    document.body.innerHTML += '<div style="color:red;background:black;padding:20px;position:fixed;top:0;left:0;right:0;z-index:9999">Q5 library not found. Make sure q5.js is properly loaded.</div>';
-    return;
-  }
-  
-  try {
-    debug.info('Checking for WebGPU support...');
-    
-    // Initialize Q5 - try WebGPU method first if it exists
-    let q;
-    if (typeof Q5.WebGPU === 'function') {
-      try {
-        debug.info('Attempting to use WebGPU renderer...');
-        q = await Q5.WebGPU();
-        debug.info('WebGPU renderer initialized successfully!');
-      } catch (webgpuError) {
-        debug.warn('WebGPU not available:', webgpuError);
-        debug.info('Falling back to standard Q5 renderer');
+  let engine = window.config.renderEngine;
+  if (engine === 'q5') {
+    // ... existing Q5 logic ...
+    if (typeof Q5 === 'undefined') {
+      debug.error('Q5 library not found! Make sure q5.js is properly loaded.');
+      document.body.innerHTML += '<div style="color:red;background:black;padding:20px;position:fixed;top:0;left:0;right:0;z-index:9999">Q5 library not found. Make sure q5.js is properly loaded.</div>';
+      return;
+    }
+    try {
+      debug.info('Checking for WebGPU support...');
+      let q;
+      if (typeof Q5.WebGPU === 'function') {
+        try {
+          debug.info('Attempting to use WebGPU renderer...');
+          q = await Q5.WebGPU();
+          debug.info('WebGPU renderer initialized successfully!');
+        } catch (webgpuError) {
+          debug.warn('WebGPU not available:', webgpuError);
+          debug.info('Falling back to standard Q5 renderer');
+          q = new Q5();
+        }
+      } else {
+        debug.info('WebGPU method not available, using standard Q5 renderer');
         q = new Q5();
       }
-    } else {
-      debug.info('WebGPU method not available, using standard Q5 renderer');
-      q = new Q5();
+      sketch(q);
+      debug.info('Q5 sketch initialized successfully');
+    } catch (error) {
+      debug.error('Failed to initialize Q5:', error);
+      document.body.innerHTML += `<div style="color:red;background:black;padding:20px;position:fixed;top:0;left:0;right:0;z-index:9999">Failed to initialize Q5 renderer: ${error.message}</div>`;
     }
-    
-    // Run the sketch with the q instance
-    sketch(q);
-    
-    debug.info('Q5 sketch initialized successfully');
-  } catch (error) {
-    debug.error('Failed to initialize Q5:', error);
-    document.body.innerHTML += `<div style="color:red;background:black;padding:20px;position:fixed;top:0;left:0;right:0;z-index:9999">Failed to initialize Q5 renderer: ${error.message}</div>`;
+  } else if (engine === 'p5') {
+    // Placeholder for p5.js initialization
+    debug.info('Initializing p5.js sketch (not implemented)');
+    // window.initializeP5Sketch && window.initializeP5Sketch();
+  } else if (engine === '3js') {
+    debug.info('Initializing Three.js sketch...');
+    if (window.initializeThreeSketch) {
+      window.initializeThreeSketch();
+    } else {
+      debug.error('Three.js sketch initializer not found!');
+    }
+  } else {
+    debug.error('Unknown render engine:', engine);
   }
 }
 
