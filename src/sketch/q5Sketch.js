@@ -47,7 +47,11 @@ async function initializeQ5Sketch() {
     if (typeof Q5.WebGPU === 'function') {
       try {
         debug.info('Attempting to use WebGPU renderer...');
-        q = await Q5.WebGPU();
+        q = await Q5.WebGPU(undefined, undefined); // Use WebGPU renderer
+        if (!q._webgpu) {
+          debug.warn('WebGPU not enabled, forcing webgpu renderer');
+          q = new Q5(undefined, undefined, 'webgpu');
+        }
         debug.info('WebGPU renderer initialized successfully!');
       } catch (webgpuError) {
         debug.warn('WebGPU not available:', webgpuError);
@@ -505,9 +509,7 @@ function sketch(q) {
       shadeFactor = 0.3 + 0.7 * Math.max(0, dotProduct) * lightIntensityFactor;
     }
     
-    // NOTE: p5 version draws a true 3D cube in WEBGL mode with all 6 faces
-    // In q5's 2D mode, we can only draw the 2D projection (a square)
-    // For a future enhanced version, we could simulate 3D with multiple 2D shapes
+    // Draw a 3D square (front face)
     q.beginShape();
     
     // Set fill color if specified
@@ -541,11 +543,11 @@ function sketch(q) {
       q.noStroke();
     }
     
-    // Draw the square with 4 vertices
-    q.vertex(p1[0], p1[1]);
-    q.vertex(p2[0], p2[1]);
-    q.vertex(p3[0], p3[1]);
-    q.vertex(p4[0], p4[1]);
+    // Use 3D vertices (z=0 for front face)
+    q.vertex(p1[0], p1[1], 0);
+    q.vertex(p2[0], p2[1], 0);
+    q.vertex(p3[0], p3[1], 0);
+    q.vertex(p4[0], p4[1], 0);
     q.endShape(q.CLOSE);
     
     squaresDrawn++;
@@ -888,12 +890,15 @@ function sketch(q) {
       // Apply transformations and draw the tree
       q.push();
       
-      // Add position offsets based on config
+      // Add position offsets based on config (now 3D)
       const xPos = map(window.config.xPosition, 0, 100, -q.width / 2, q.width / 2);
       const yPos = map(window.config.yPosition, 0, 100, -q.height / 2, q.height / 2);
-      q.translate(xPos, yPos);
+      const zPos = window.config.zPosition || 0;
+      q.translate(xPos, yPos, zPos);
       
-      // Apply 2D rotation (Z-axis)
+      // Apply 3D rotations
+      if (typeof q.rotateX === 'function') q.rotateX(q.radians(window.config.rotationX));
+      if (typeof q.rotateY === 'function') q.rotateY(q.radians(window.config.rotationY));
       q.rotate(q.radians(window.config.rotationZ));
       
       // Scale based on zoom factor
