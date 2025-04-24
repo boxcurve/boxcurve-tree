@@ -44,25 +44,18 @@ async function initializeQ5Sketch() {
     
     // Initialize Q5 - try WebGPU method first if it exists
     let q;
-    // Try to use 'webgl' renderer for true 3D support
-    try {
-      debug.info('Attempting to use WebGL renderer...');
-      q = new Q5(undefined, undefined, 'webgl');
-      if (!q._webgl) {
-        debug.warn('WebGL not enabled, falling back to WebGPU renderer');
-        if (typeof Q5.WebGPU === 'function') {
-          q = await Q5.WebGPU(undefined, undefined);
-          if (!q._webgpu) {
-            debug.warn('WebGPU not enabled, falling back to c2d renderer');
-            q = new Q5();
-          }
-        } else {
-          q = new Q5();
-        }
+    if (typeof Q5.WebGPU === 'function') {
+      try {
+        debug.info('Attempting to use WebGPU renderer...');
+        q = await Q5.WebGPU();
+        debug.info('WebGPU renderer initialized successfully!');
+      } catch (webgpuError) {
+        debug.warn('WebGPU not available:', webgpuError);
+        debug.info('Falling back to standard Q5 renderer');
+        q = new Q5();
       }
-      debug.info('Renderer initialized successfully!');
-    } catch (error) {
-      debug.error('Failed to initialize Q5 renderer:', error);
+    } else {
+      debug.info('WebGPU method not available, using standard Q5 renderer');
       q = new Q5();
     }
     
@@ -512,7 +505,9 @@ function sketch(q) {
       shadeFactor = 0.3 + 0.7 * Math.max(0, dotProduct) * lightIntensityFactor;
     }
     
-    // Draw a 3D square (front face)
+    // NOTE: p5 version draws a true 3D cube in WEBGL mode with all 6 faces
+    // In q5's 2D mode, we can only draw the 2D projection (a square)
+    // For a future enhanced version, we could simulate 3D with multiple 2D shapes
     q.beginShape();
     
     // Set fill color if specified
@@ -546,11 +541,11 @@ function sketch(q) {
       q.noStroke();
     }
     
-    // Use 3D vertices (z=0 for front face)
-    q.vertex(p1[0], p1[1], 0);
-    q.vertex(p2[0], p2[1], 0);
-    q.vertex(p3[0], p3[1], 0);
-    q.vertex(p4[0], p4[1], 0);
+    // Draw the square with 4 vertices
+    q.vertex(p1[0], p1[1]);
+    q.vertex(p2[0], p2[1]);
+    q.vertex(p3[0], p3[1]);
+    q.vertex(p4[0], p4[1]);
     q.endShape(q.CLOSE);
     
     squaresDrawn++;
@@ -893,15 +888,12 @@ function sketch(q) {
       // Apply transformations and draw the tree
       q.push();
       
-      // Add position offsets based on config (now 3D)
+      // Add position offsets based on config
       const xPos = map(window.config.xPosition, 0, 100, -q.width / 2, q.width / 2);
       const yPos = map(window.config.yPosition, 0, 100, -q.height / 2, q.height / 2);
-      const zPos = window.config.zPosition || 0;
-      q.translate(xPos, yPos, zPos);
+      q.translate(xPos, yPos);
       
-      // Apply 3D rotations
-      if (typeof q.rotateX === 'function') q.rotateX(q.radians(window.config.rotationX));
-      if (typeof q.rotateY === 'function') q.rotateY(q.radians(window.config.rotationY));
+      // Apply 2D rotation (Z-axis)
       q.rotate(q.radians(window.config.rotationZ));
       
       // Scale based on zoom factor
