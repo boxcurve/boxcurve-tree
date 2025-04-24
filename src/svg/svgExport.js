@@ -112,22 +112,22 @@ class SVGExporter {
       
       // Create main group for the tree with current transformations
       const mainGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-      // Calculate position offsets as in the canvas
-      const xPos = ((window.config.xPosition - 50) / 100) * width;
-      const yPos = ((window.config.yPosition - 50) / 100) * height;
-      // Compose transform: center, then offset, then rotateZ
-      let transform = `translate(${width/2} ${height/2}) translate(${xPos} ${yPos})`;
-      if (window.config.rotationZ) {
-        transform += ` rotate(${window.config.rotationZ})`;
+      mainGroup.setAttribute('transform', `translate(${width/2} ${height/2})`);
+      
+      // Apply current rotations
+      if (window.config.rotationX || window.config.rotationY || window.config.rotationZ) {
+        const transform = `${mainGroup.getAttribute('transform')} 
+                         rotate(${window.config.rotationZ}) 
+                         rotateX(${window.config.rotationX}) 
+                         rotateY(${window.config.rotationY})`;
+        mainGroup.setAttribute('transform', transform);
+        console.log('Applied rotations:', transform);
       }
-      // (Optional: add rotateX/rotateY if you want 3D effect in SVG)
-      mainGroup.setAttribute('transform', transform);
-      // Generate tree structure using new recursive SVG logic
-      const startSize = window.config.startingSize * scale;
-      const maxDepth = window.config.maxDepth;
-      const p1 = [-startSize / 2, -startSize / 2];
-      const p2 = [startSize / 2, -startSize / 2];
-      this.svgGenerateTree(mainGroup, [p1, p2], 0, maxDepth);
+      
+      // Generate tree structure
+      console.log('Generating tree structure with size:', window.config.startingSize * scale);
+      const treeGroup = this.generateTreeSVG(0, 0, window.config.startingSize * scale);
+      mainGroup.appendChild(treeGroup);
       svg.appendChild(mainGroup);
       
       // Convert SVG to string
@@ -152,31 +152,19 @@ class SVGExporter {
     }
   }
 
-  // --- New recursive SVG tree logic ---
-  svgGenerateTree(parentGroup, coordSet, depth, maxDepth) {
-    if (depth >= maxDepth) return;
-    const p1 = coordSet[0];
-    const p2 = coordSet[1];
-    // Draw the cube (square in 2D mode)
-    const cubeCoordSet = this.svgDrawCube(parentGroup, p1, p2, depth);
-    // Draw the triangle for branch connection
-    const triangleCoordSets = this.svgDrawTriangle(cubeCoordSet[0], cubeCoordSet[1], depth, window.config.branchAngle, false);
-    // Continue with recursion for next branches
-    for (let nextCoordSet of triangleCoordSets) {
-      this.svgGenerateTree(parentGroup, nextCoordSet, depth + 1, maxDepth);
-    }
-  }
-
-  svgDrawCube(parentGroup, p1, p2, depth) {
-    // Calculate the other two points of the square
-    const p1_to_p2 = [p1[0] - p2[0], p1[1] - p2[1]];
-    const p1_to_p4 = [-p1_to_p2[1], p1_to_p2[0]];
-    const p3 = [p2[0] + p1_to_p4[0], p2[1] + p1_to_p4[1]];
-    const p4 = [p1[0] + p1_to_p4[0], p1[1] + p1_to_p4[1]];
-    // Create SVG path for the square
-    const square = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
-    square.setAttribute('points', `${p1[0]},${p1[1]} ${p2[0]},${p2[1]} ${p3[0]},${p3[1]} ${p4[0]},${p4[1]}`);
-    // Style
+  generateTreeSVG(x, y, size, depth = 0) {
+    const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    
+    if (depth >= window.config.maxDepth) return group;
+    
+    // Calculate points for the current square
+    const points = this.calculateSquarePoints(x, y, size);
+    
+    // Create and style the square
+    const square = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    square.setAttribute('d', this.pointsToPath(points));
+    
+    // Apply styles based on config
     if (window.config.fillType === 'gradient') {
       square.setAttribute('fill', 'url(#treeGradient)');
     } else if (window.config.fillType === 'solid') {
@@ -184,37 +172,82 @@ class SVGExporter {
     } else {
       square.setAttribute('fill', 'none');
     }
+    
     if (window.config.fillType === 'outline' || window.config.strokeWeight > 0) {
       square.setAttribute('stroke', rgbToHex(window.config.brandColor));
       square.setAttribute('stroke-width', window.config.strokeWeight);
     }
-    parentGroup.appendChild(square);
-    return [p3, p4];
+    
+    group.appendChild(square);
+    
+    // Calculate and generate branches
+    const nextSize = size * window.config.scaleFactor;
+    const angle = window.config.branchAngle;
+    const branchPoints = this.calculateBranchPoints(points, angle);
+    
+    branchPoints.forEach(branch => {
+      const branchGroup = this.generateTreeSVG(
+        branch.x,
+        branch.y,
+        nextSize,
+        depth + 1
+      );
+      
+      // Apply rotation to branch
+      branchGroup.setAttribute(
+        'transform',
+        `rotate(${branch.angle} ${branch.x} ${branch.y})`
+      );
+      
+      group.appendChild(branchGroup);
+    });
+    
+    return group;
   }
 
-  svgDrawTriangle(p1, p2, depth, angle, mirror) {
-    // Convert angle to radians
-    let angle1 = Math.PI * ((90 - angle) / 180);
-    let angle2 = Math.PI * (angle / 180);
-    if (mirror) {
-      [angle1, angle2] = [angle2, angle1];
-    }
-    const angle3 = Math.PI - angle1 - angle2;
-    // Calculate vectors and lengths
-    const p1_to_p2 = [p2[0] - p1[0], p2[1] - p1[1]];
-    const length_p1_to_p2 = Math.sqrt(p1_to_p2[0] * p1_to_p2[0] + p1_to_p2[1] * p1_to_p2[1]);
-    const length_p1_to_p3 = length_p1_to_p2 * Math.sin(angle2) / Math.sin(angle3);
-    const x = p1_to_p2[0];
-    const y = p1_to_p2[1];
-    // Calculate third point using the equations
-    const equation_1 = p1[0] * x + p1[1] * y + length_p1_to_p3 * length_p1_to_p2 * Math.cos(angle1);
-    const equation_2 = p2[1] * x - p2[0] * y + length_p1_to_p3 * length_p1_to_p2 * Math.sin(angle1);
-    const factor = 1 / (length_p1_to_p2 * length_p1_to_p2);
-    const x3 = factor * (x * equation_1 - y * equation_2);
-    const y3 = factor * (y * equation_1 + x * equation_2);
-    const p3 = [x3, y3];
-    // Return the coordinates for the next branches
-    return [[p3, p1], [p2, p3]];
+  calculateSquarePoints(x, y, size) {
+    const halfSize = size / 2;
+    return [
+      { x: x - halfSize, y: y - halfSize }, // top-left
+      { x: x + halfSize, y: y - halfSize }, // top-right
+      { x: x + halfSize, y: y + halfSize }, // bottom-right
+      { x: x - halfSize, y: y + halfSize }  // bottom-left
+    ];
+  }
+
+  calculateBranchPoints(points, angle) {
+    const branches = [];
+    const angleRad = (angle * Math.PI) / 180;
+    
+    // Calculate branch points and angles
+    const p1 = points[0];
+    const p2 = points[1];
+    const dx = p2.x - p1.x;
+    const dy = p2.y - p1.y;
+    const length = Math.sqrt(dx * dx + dy * dy);
+    
+    // Left branch
+    branches.push({
+      x: p1.x + length * Math.cos(angleRad),
+      y: p1.y + length * Math.sin(angleRad),
+      angle: angle
+    });
+    
+    // Right branch
+    branches.push({
+      x: p2.x + length * Math.cos(-angleRad),
+      y: p2.y + length * Math.sin(-angleRad),
+      angle: -angle
+    });
+    
+    return branches;
+  }
+
+  pointsToPath(points) {
+    return `M ${points[0].x} ${points[0].y} ` +
+           `L ${points[1].x} ${points[1].y} ` +
+           `L ${points[2].x} ${points[2].y} ` +
+           `L ${points[3].x} ${points[3].y} Z`;
   }
 }
 
