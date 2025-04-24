@@ -1,5 +1,6 @@
 import { lerp, constrain, map } from '../utils/helpers.js';
 import { rgbToHex, hexToRgb } from '../utils/helpers.js'; // Add color helpers
+import './babylonSketch.js';
 
 // Global q5.js instance
 let q5Instance;
@@ -80,6 +81,13 @@ async function initializeQ5Sketch() {
       window.initializeR3fSketch();
     } else {
       debug.error('R3F sketch initializer not found!');
+    }
+  } else if (engine === 'babylon') {
+    debug.info('Initializing Babylon.js sketch...');
+    if (window.initializeBabylonSketch) {
+      window.initializeBabylonSketch();
+    } else {
+      debug.error('Babylon.js sketch initializer not found!');
     }
   } else {
     debug.error('Unknown render engine:', engine);
