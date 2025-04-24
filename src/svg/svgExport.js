@@ -111,16 +111,17 @@ class SVGExporter {
       console.log('Gradient definitions added');
       
       // Create main group for the tree with current transformations
-      const xOffset = (window.config.xPosition - 50) / 100 * width;
-      const yOffset = (window.config.yPosition - 50) / 100 * height;
-      let transform = `translate(${width/2 + xOffset} ${height/2 + yOffset})`;
-      // Apply current rotations
-      if (window.config.rotationX || window.config.rotationY || window.config.rotationZ) {
-        transform += ` rotate(${window.config.rotationZ}) rotateX(${window.config.rotationX}) rotateY(${window.config.rotationY})`;
-      }
       const mainGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      // Calculate position offsets as in the canvas
+      const xPos = ((window.config.xPosition - 50) / 100) * width;
+      const yPos = ((window.config.yPosition - 50) / 100) * height;
+      // Compose transform: center, then offset, then rotateZ
+      let transform = `translate(${width/2} ${height/2}) translate(${xPos} ${yPos})`;
+      if (window.config.rotationZ) {
+        transform += ` rotate(${window.config.rotationZ})`;
+      }
+      // (Optional: add rotateX/rotateY if you want 3D effect in SVG)
       mainGroup.setAttribute('transform', transform);
-      
       // Generate tree structure using new recursive SVG logic
       const startSize = window.config.startingSize * scale;
       const maxDepth = window.config.maxDepth;
