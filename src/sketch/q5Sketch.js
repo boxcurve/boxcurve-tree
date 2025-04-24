@@ -465,12 +465,15 @@ function sketch(q) {
   }
   
   function drawCube(p1, p2, depth, scrollProgress) {
-    // Calculate the other two points of the square
+    // Calculate the other two points of the square (now 3D, z=0)
     const p1_to_p2 = [p1[0] - p2[0], p1[1] - p2[1]];
     const p1_to_p4 = [-p1_to_p2[1], p1_to_p2[0]];
     
-    const p3 = [p2[0] + p1_to_p4[0], p2[1] + p1_to_p4[1]];
-    const p4 = [p1[0] + p1_to_p4[0], p1[1] + p1_to_p4[1]];
+    const p3 = [p2[0] + p1_to_p4[0], p2[1] + p1_to_p4[1], 0];
+    const p4 = [p1[0] + p1_to_p4[0], p1[1] + p1_to_p4[1], 0];
+    // p1 and p2 also get z=0
+    const p1_3d = [p1[0], p1[1], 0];
+    const p2_3d = [p2[0], p2[1], 0];
     
     // Get style based on settings
     const style = getStyle(depth, "cube", scrollProgress);
@@ -505,11 +508,8 @@ function sketch(q) {
       shadeFactor = 0.3 + 0.7 * Math.max(0, dotProduct) * lightIntensityFactor;
     }
     
-    // NOTE: p5 version draws a true 3D cube in WEBGL mode with all 6 faces
-    // In q5's 2D mode, we can only draw the 2D projection (a square)
-    // For a future enhanced version, we could simulate 3D with multiple 2D shapes
+    // Draw the square with 4 vertices in 3D
     q.beginShape();
-    
     // Set fill color if specified
     if (style.fill) {
       const r = style.fill[0] * shadeFactor / 255;
@@ -519,7 +519,6 @@ function sketch(q) {
     } else {
       q.noFill();
     }
-    
     // Set stroke if specified
     if (style.outline) {
       if (style.outline.length > 3) {
@@ -540,16 +539,13 @@ function sketch(q) {
     } else {
       q.noStroke();
     }
-    
-    // Draw the square with 4 vertices
-    q.vertex(p1[0], p1[1]);
-    q.vertex(p2[0], p2[1]);
-    q.vertex(p3[0], p3[1]);
-    q.vertex(p4[0], p4[1]);
+    // Use 3D vertices
+    q.vertex(...p1_3d);
+    q.vertex(...p2_3d);
+    q.vertex(...p3);
+    q.vertex(...p4);
     q.endShape(q.CLOSE);
-    
     squaresDrawn++;
-    
     return [p3, p4];
   }
   
@@ -655,7 +651,7 @@ function sketch(q) {
     debug.info('Q5 setup called');
     try {
       // Create canvas - q5 might ignore ID settings, so we find it later
-      const canvasElement = q.createCanvas(window.innerWidth, window.innerHeight);
+      const canvasElement = q.createCanvas(window.innerWidth, window.innerHeight, { renderer: 'webgpu' });
       debug.info('q5 createCanvas executed. Returned element:', canvasElement);
 
       // Attempt to find the actual canvas element created by q5
@@ -888,12 +884,15 @@ function sketch(q) {
       // Apply transformations and draw the tree
       q.push();
       
-      // Add position offsets based on config
+      // Add position offsets based on config (now 3D)
       const xPos = map(window.config.xPosition, 0, 100, -q.width / 2, q.width / 2);
       const yPos = map(window.config.yPosition, 0, 100, -q.height / 2, q.height / 2);
-      q.translate(xPos, yPos);
+      const zPos = window.config.zPosition || 0;
+      q.translate(xPos, yPos, zPos);
       
-      // Apply 2D rotation (Z-axis)
+      // Apply 3D rotations
+      if (typeof q.rotateX === 'function') q.rotateX(q.radians(window.config.rotationX));
+      if (typeof q.rotateY === 'function') q.rotateY(q.radians(window.config.rotationY));
       q.rotate(q.radians(window.config.rotationZ));
       
       // Scale based on zoom factor
