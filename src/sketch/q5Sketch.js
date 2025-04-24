@@ -74,6 +74,13 @@ async function initializeQ5Sketch() {
     } else {
       debug.error('Three.js sketch initializer not found!');
     }
+  } else if (engine === 'r3f') {
+    debug.info('Initializing R3F (React Three Fiber) sketch...');
+    if (window.initializeR3fSketch) {
+      window.initializeR3fSketch();
+    } else {
+      debug.error('R3F sketch initializer not found!');
+    }
   } else {
     debug.error('Unknown render engine:', engine);
   }
