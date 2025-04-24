@@ -44,22 +44,25 @@ async function initializeQ5Sketch() {
     
     // Initialize Q5 - try WebGPU method first if it exists
     let q;
-    if (typeof Q5.WebGPU === 'function') {
-      try {
-        debug.info('Attempting to use WebGPU renderer...');
-        q = await Q5.WebGPU(undefined, undefined); // Use WebGPU renderer
-        if (!q._webgpu) {
-          debug.warn('WebGPU not enabled, forcing webgpu renderer');
-          q = new Q5(undefined, undefined, 'webgpu');
+    // Try to use 'webgl' renderer for true 3D support
+    try {
+      debug.info('Attempting to use WebGL renderer...');
+      q = new Q5(undefined, undefined, 'webgl');
+      if (!q._webgl) {
+        debug.warn('WebGL not enabled, falling back to WebGPU renderer');
+        if (typeof Q5.WebGPU === 'function') {
+          q = await Q5.WebGPU(undefined, undefined);
+          if (!q._webgpu) {
+            debug.warn('WebGPU not enabled, falling back to c2d renderer');
+            q = new Q5();
+          }
+        } else {
+          q = new Q5();
         }
-        debug.info('WebGPU renderer initialized successfully!');
-      } catch (webgpuError) {
-        debug.warn('WebGPU not available:', webgpuError);
-        debug.info('Falling back to standard Q5 renderer');
-        q = new Q5();
       }
-    } else {
-      debug.info('WebGPU method not available, using standard Q5 renderer');
+      debug.info('Renderer initialized successfully!');
+    } catch (error) {
+      debug.error('Failed to initialize Q5 renderer:', error);
       q = new Q5();
     }
     
