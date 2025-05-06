@@ -4,54 +4,10 @@
   <meta charset="UTF-8">
   <title>Interactive Boxcurve Tree</title>
   <link rel="stylesheet" href="src/assets/styles/main.css">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.4.0/p5.js"></script>
-  <script src="https://q5js.org/q5.js"></script>
   <script type="module" src="src/config/config.js"></script>
   <script type="module" src="src/ui/controlPanel.js"></script>
   <script type="module" src="src/svg/svgExport.js"></script>
-  <script type="module">
-    // Function to clean up any existing canvas
-    function cleanupCanvas() {
-      // Remove any existing canvas
-      const canvases = document.querySelectorAll('canvas');
-      canvases.forEach(canvas => canvas.remove());
-      console.log('Cleaned up existing canvases');
-    }
-    
-    // Clean up before initializing
-    cleanupCanvas();
-    
-    // Initialize the selected engine
-    if (window.config.renderEngine === 'q5') {
-      console.log('Initializing q5 renderer');
-      
-      // Import the q5Sketch module - assume it self-initializes or handles its own setup
-      import('./src/sketch/q5Sketch.js')
-        .then(() => {
-          console.log('q5Sketch module loaded and assumed to be initialized');
-        })
-        .catch(err => {
-          console.error('Error loading q5Sketch module:', err);
-          document.body.innerHTML += '<div style="color:red;background:black;padding:20px;position:fixed;top:0;left:0;right:0;z-index:9999">Failed to load Q5 sketch module: ' + err.message + '</div>';
-        });
-    } else {
-      console.log('Initializing p5 renderer');
-      import('./src/sketch/p5Sketch.js')
-        .then(module => {
-          console.log('p5Sketch module loaded');
-          // Call the exported initializeSketch function
-          if (module.initializeSketch) {
-            module.initializeSketch();
-          } else {
-            console.error('initializeSketch function not found in p5Sketch module');
-          }
-        })
-        .catch(err => {
-          console.error('Error loading or initializing p5Sketch:', err);
-          document.body.innerHTML += '<div style="color:red;background:black;padding:20px;position:fixed;top:0;left:0;right:0;z-index:9999">Failed to load or initialize P5 sketch module: ' + err.message + '</div>';
-        });
-    }
-  </script>
+  <script type="module" src="src/initializeRenderEngine.js"></script>
 </head>
 <body>
   <div class="content">
@@ -77,11 +33,9 @@
     <div class="control-group">
       <label for="renderEngine" class="control-label">Render Engine</label>
       <select id="renderEngine" class="control-input">
-        <option value="p5">p5</option>
-        <option value="q5">q5</option>
+        <option value="babylon">babylon</option>
         <option value="3js">3js</option>
         <option value="r3f">r3f</option>
-        <option value="babylon">babylon</option>
       </select>
     </div>
     
