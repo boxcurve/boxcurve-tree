@@ -124,6 +124,7 @@ stages:
               output_location: $(outputLocation)
               azure_static_web_apps_api_token: $(DEPLOYMENT_TOKEN)
               deployment_environment: $(environmentName)
+              skip_app_build: true
               verbose: true
           
           - task: AzureCLI@2

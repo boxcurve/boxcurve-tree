@@ -1,0 +1,45 @@
+# Fractal App Deployment
+
+This document outlines the deployment process for the Boxcurve Fractal application.
+
+## Overview
+
+The Fractal app is a simple HTML/JavaScript application that is deployed to an Azure Static Web App via Azure DevOps Pipelines.
+
+## Important Configuration Files
+
+- **azure-pipelines.yml**: Defines the CI/CD process
+- **staticwebapp.config.json**: Configures the static web app routing and settings
+- **package.json**: Contains a minimal build script to satisfy the pipeline requirements
+
+## Deployment Process
+
+1. Code is pushed to one of the following branches:
+   - `main`: Deploys to the production environment (default)
+   - `stage`: Deploys to the staging environment
+   - `dev`: Deploys to the development environment
+
+2. The Azure DevOps pipeline:
+   - Gets the deployment token for the Static Web App
+   - Creates or verifies environment existence (especially for dev environment)
+   - Deploys the app to the appropriate environment
+   - Validates the deployment
+   - Purges the Azure Front Door cache
+
+## Infrastructure
+
+The app is hosted on:
+- Azure Static Web App: `boxcurvefractal`
+- Custom domain: `fractal.boxcurve.com`
+- Front Door endpoint: `bx-frontdoor-fractal`
+
+## Special Considerations
+
+This is a static HTML/JS application that doesn't require a build step. The pipeline is configured with `skip_app_build: true` to bypass the normal Node.js build process.
+
+## Troubleshooting
+
+If deployment fails:
+1. Check that the Static Web App exists and has the correct name (`boxcurvefractal`)
+2. Verify the resource group is correct (`BX-RG-WEB-PRD-WEBSITE-01`)
+3. Ensure the Azure service connection has the right permissions 
