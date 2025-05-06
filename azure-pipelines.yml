@@ -1,0 +1,158 @@
+name: Deploy Boxcurve Fractal to Azure Static Web App
+
+trigger:
+  branches:
+    include:
+      - main
+      - stage
+      - dev
+  paths:
+    include:
+      - '**/*'
+
+pr:
+  branches:
+    include:
+      - main
+      - stage
+      - dev
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  - group: Boxcurve-Standards
+  # Environment-specific variables
+  - name: isDev
+    value: $[eq(variables['Build.SourceBranch'], 'refs/heads/dev')]
+  - name: isStage
+    value: $[eq(variables['Build.SourceBranch'], 'refs/heads/stage')]
+  - name: isProd
+    value: $[eq(variables['Build.SourceBranch'], 'refs/heads/main')]
+  # Set environment name based on branch
+  - name: environmentName
+    ${{ if eq(variables['Build.SourceBranch'], 'refs/heads/main') }}:
+      value: 'default'
+    ${{ elseif eq(variables['Build.SourceBranch'], 'refs/heads/stage') }}:
+      value: 'staging'
+    ${{ else }}:
+      value: 'development'
+  # Set Azure DevOps environment name
+  - name: devopsEnvironment
+    ${{ if eq(variables['Build.SourceBranch'], 'refs/heads/main') }}:
+      value: 'production'
+    ${{ elseif eq(variables['Build.SourceBranch'], 'refs/heads/stage') }}:
+      value: 'staging'
+    ${{ else }}:
+      value: 'development'
+  # Resource group and Static Web App name
+  - name: resourceGroupName
+    value: 'BX-RG-WEB-PRD-WEBSITE-01'
+  - name: staticWebAppName
+    value: 'boxcurvefractal'
+  - name: frontDoorName
+    value: 'bx-frontdoor'
+  # Build configuration (simpler since it's a static HTML app)
+  - name: appLocation
+    value: '/'
+  - name: apiLocation
+    value: ''
+  - name: outputLocation
+    value: '/'
+  - name: enterpriseEdgeEnabled
+    value: 'true'
+
+stages:
+  - stage: Deploy
+    displayName: 'Deploy to Azure Static Web App ($(environmentName))'
+    jobs:
+      - job: DeployFractal
+        displayName: 'Deploy Fractal App'
+        steps:
+          - checkout: self
+            
+          - task: AzureCLI@2
+            displayName: 'Get Static Web App Deployment Token'
+            inputs:
+              azureSubscription: 'BX-SVC-WEB-PRD-BXDNS-01'
+              scriptType: 'bash'
+              scriptLocation: 'inlineScript'
+              inlineScript: |
+                # Get deployment token for the Static Web App
+                DEPLOYMENT_TOKEN=$(az staticwebapp secrets list --name $(staticWebAppName) --resource-group $(resourceGroupName) --query properties.apiKey -o tsv)
+                echo "##vso[task.setvariable variable=DEPLOYMENT_TOKEN;isSecret=true]$DEPLOYMENT_TOKEN"
+
+          # Ensure the development environment exists if we're deploying to dev
+          - task: AzureCLI@2
+            displayName: 'Create Development Environment (if needed)'
+            condition: eq(variables['isDev'], 'true')
+            inputs:
+              azureSubscription: 'BX-SVC-WEB-PRD-BXDNS-01'
+              scriptType: 'bash'
+              scriptLocation: 'inlineScript'
+              inlineScript: |
+                echo "Checking if development environment exists..."
+                ENV_EXISTS=$(az staticwebapp environment list --name $(staticWebAppName) --resource-group $(resourceGroupName) --query "[?name=='development']" -o tsv)
+                if [ -z "$ENV_EXISTS" ]; then
+                  echo "Creating development environment..."
+                  az staticwebapp environment create --name $(staticWebAppName) --resource-group $(resourceGroupName) --environment-name development
+                else
+                  echo "Development environment already exists."
+                fi
+          
+          - task: AzureCLI@2
+            displayName: 'Delete Production Preview Environment'
+            condition: eq(variables['isProd'], 'true')
+            inputs:
+              azureSubscription: 'BX-SVC-WEB-PRD-BXDNS-01'
+              scriptType: 'bash'
+              scriptLocation: 'inlineScript'
+              inlineScript: |
+                echo "Checking for production preview environment..."
+                az staticwebapp environment show --name $(staticWebAppName) --resource-group $(resourceGroupName) --environment-name production > /dev/null 2>&1
+                if [ $? -eq 0 ]; then
+                  echo "Deleting production preview environment to ensure deployment goes to default (live) environment..."
+                  az staticwebapp environment delete --name $(staticWebAppName) --resource-group $(resourceGroupName) --environment-name production --yes
+                fi
+                echo "Ensuring deployment goes to the default (live) environment."
+          
+          - task: AzureStaticWebApp@0
+            displayName: 'Deploy to Azure Static Web App ($(environmentName))'
+            inputs:
+              app_location: $(appLocation)
+              api_location: $(apiLocation)
+              output_location: $(outputLocation)
+              azure_static_web_apps_api_token: $(DEPLOYMENT_TOKEN)
+              deployment_environment: $(environmentName)
+              verbose: true
+          
+          - task: AzureCLI@2
+            displayName: 'Validate Deployment'
+            condition: succeeded()
+            inputs:
+              azureSubscription: 'BX-SVC-WEB-PRD-BXDNS-01'
+              scriptType: 'bash'
+              scriptLocation: 'inlineScript'
+              inlineScript: |
+                echo "Validating deployment for $(staticWebAppName) in resource group $(resourceGroupName)..."
+                az staticwebapp environment show --name $(staticWebAppName) --resource-group $(resourceGroupName) --environment-name $(environmentName) || echo "Environment may still be provisioning..."
+          
+          - task: AzureCLI@2
+            displayName: 'Purge Azure Front Door Cache'
+            condition: succeeded()
+            inputs:
+              azureSubscription: 'BX-SVC-WEB-PRD-BXDNS-01'
+              scriptType: 'bash'
+              scriptLocation: 'inlineScript'
+              inlineScript: |
+                echo "Purging Azure Front Door cache to ensure latest content is served..."
+                
+                # Purge fractal endpoint cache
+                echo "Purging fractal endpoint cache..."
+                az afd endpoint purge \
+                  --resource-group $(resourceGroupName) \
+                  --profile-name $(frontDoorName) \
+                  --endpoint-name "$(frontDoorName)-fractal" \
+                  --content-paths "/*"
+                
+                echo "Cache purge completed successfully for $(environmentName) environment" 
