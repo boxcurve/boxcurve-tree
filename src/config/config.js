@@ -3,7 +3,7 @@ window.config = {
   // Tree Structure
   maxDepth: 7,
   startDepth: 2,
-  renderEngine: localStorage.getItem('renderEngine') || 'p5',
+  renderEngine: localStorage.getItem('renderEngine') || 'r3f',
   branchAngle: 35,
   autoAngle: true,
   angleSpeed: 0.3,
