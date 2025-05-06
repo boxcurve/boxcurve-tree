@@ -41,10 +41,24 @@ This is a static HTML/JS application that doesn't require a build step. We've co
 2. The pipeline provides an explicit `app_build_command` that does nothing
 3. The `.staticwebapp.yml` file specifies `skip_app_build: true`
 
+## Content Security Policy Configuration
+
+The application requires the following scripts to be allowed in the Content Security Policy:
+- `https://cdn.jsdelivr.net` - For general dependencies
+- `https://cdnjs.cloudflare.com` - For p5.js library
+- `https://q5js.org` - For q5.js library
+
+If you encounter script loading errors in the browser console, check the CSP in `staticwebapp.config.json` to ensure all required domains are included in the `script-src` directive.
+
 ## Troubleshooting
 
 If deployment fails:
 1. Check that the Static Web App exists and has the correct name (`boxcurvefractal`)
 2. Verify the resource group is correct (`BX-RG-WEB-PRD-WEBSITE-01`)
 3. Ensure the Azure service connection has the right permissions
-4. Verify the directory structure - app_location is set to '.' (current directory) 
+4. Verify the directory structure - app_location is set to '.' (current directory)
+
+If the site loads but doesn't function correctly:
+1. Check the browser console for CSP (Content Security Policy) errors
+2. Make sure all required external domains are allowed in the CSP configuration
+3. Verify that all necessary files are being deployed properly 
