@@ -54,11 +54,11 @@ variables:
     value: 'bx-frontdoor'
   # Build configuration (simpler since it's a static HTML app)
   - name: appLocation
-    value: '/'
+    value: '.'
   - name: apiLocation
     value: ''
   - name: outputLocation
-    value: '/'
+    value: '.'
   - name: enterpriseEdgeEnabled
     value: 'true'
 
@@ -125,6 +125,7 @@ stages:
               azure_static_web_apps_api_token: $(DEPLOYMENT_TOKEN)
               deployment_environment: $(environmentName)
               skip_app_build: true
+              app_build_command: 'echo "Static site - no build required"'
               verbose: true
           
           - task: AzureCLI@2

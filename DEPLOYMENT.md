@@ -10,6 +10,7 @@ The Fractal app is a simple HTML/JavaScript application that is deployed to an A
 
 - **azure-pipelines.yml**: Defines the CI/CD process
 - **staticwebapp.config.json**: Configures the static web app routing and settings
+- **.staticwebapp.yml**: Specifies deployment settings for Azure Static Web Apps
 - **package.json**: Contains a minimal build script to satisfy the pipeline requirements
 
 ## Deployment Process
@@ -22,7 +23,7 @@ The Fractal app is a simple HTML/JavaScript application that is deployed to an A
 2. The Azure DevOps pipeline:
    - Gets the deployment token for the Static Web App
    - Creates or verifies environment existence (especially for dev environment)
-   - Deploys the app to the appropriate environment
+   - Deploys the app to the appropriate environment using the `.staticwebapp.yml` configuration
    - Validates the deployment
    - Purges the Azure Front Door cache
 
@@ -35,11 +36,15 @@ The app is hosted on:
 
 ## Special Considerations
 
-This is a static HTML/JS application that doesn't require a build step. The pipeline is configured with `skip_app_build: true` to bypass the normal Node.js build process.
+This is a static HTML/JS application that doesn't require a build step. We've configured it to skip the build in three ways:
+1. The pipeline has `skip_app_build: true` parameter
+2. The pipeline provides an explicit `app_build_command` that does nothing
+3. The `.staticwebapp.yml` file specifies `skip_app_build: true`
 
 ## Troubleshooting
 
 If deployment fails:
 1. Check that the Static Web App exists and has the correct name (`boxcurvefractal`)
 2. Verify the resource group is correct (`BX-RG-WEB-PRD-WEBSITE-01`)
-3. Ensure the Azure service connection has the right permissions 
+3. Ensure the Azure service connection has the right permissions
+4. Verify the directory structure - app_location is set to '.' (current directory) 

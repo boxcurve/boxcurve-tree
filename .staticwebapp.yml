@@ -1,0 +1,7 @@
+app_location: .
+api_location: ""
+output_location: .
+skip_app_build: true
+
+# Explicitly tell the system this is a static site (no build required)
+app_build_command: "echo 'Static site - no build required'" 

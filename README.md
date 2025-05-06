@@ -129,3 +129,18 @@ To modify or enhance the project:
 ## License
 
 MIT License - Feel free to use and modify for your own projects.
+
+## Deployment
+
+This application is configured for deployment to Azure Static Web Apps via an Azure DevOps pipeline.
+
+For detailed information about the deployment process, please see [DEPLOYMENT.md](./DEPLOYMENT.md).
+
+### Key Points:
+
+- The application is deployed as a static site without a build step
+- Deployments to different environments are triggered by pushing to corresponding branches:
+  - `main` branch → Production environment
+  - `stage` branch → Staging environment
+  - `dev` branch → Development environment
+- The deployment is configured in `.staticwebapp.yml` and `azure-pipelines.yml`
