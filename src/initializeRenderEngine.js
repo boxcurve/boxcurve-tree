@@ -20,15 +20,15 @@ if (window.config && window.config.renderEngine) {
 
   switch (engine) {
     case 'babylon':
-      sketchPath = './src/sketch/babylonSketch.js';
+      sketchPath = './sketch/babylonSketch.js';
       engineName = 'Babylon.js';
       break;
     case '3js':
-      sketchPath = './src/sketch/threeJsSketch.js'; // Assuming this will be the path
+      sketchPath = './sketch/threeJsSketch.js'; // Assuming this will be the path
       engineName = 'Three.js';
       break;
     case 'r3f':
-      sketchPath = './src/sketch/r3fSketch.js'; // Assuming this will be the path
+      sketchPath = './sketch/r3fSketch.js'; // Assuming this will be the path
       engineName = 'React Three Fiber';
       break;
     // p5 and q5 cases are intentionally omitted as they are being removed.
