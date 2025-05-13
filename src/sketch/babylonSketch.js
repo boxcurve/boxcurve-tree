@@ -1,4 +1,6 @@
-import { Engine, Scene, ArcRotateCamera, Vector3, HemisphericLight, DirectionalLight, MeshBuilder, StandardMaterial, Color3 } from '@babylonjs/core';
+// Use global BABYLON namespace instead of imports
+// Access all classes via the BABYLON global object
+// For example: BABYLON.Engine, BABYLON.Scene, etc.
 
 function lerp(a, b, t) {
   return a * (1 - t) + b * t;
@@ -52,9 +54,9 @@ function getStyle(depth, scrollProgress, config) {
 
 function rgbToBabylonColor(rgb) {
   if (Array.isArray(rgb)) {
-    return new Color3(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255);
+    return new BABYLON.Color3(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255);
   }
-  return Color3.White();
+  return BABYLON.Color3.White();
 }
 
 function drawBoxcurveTree(scene, config, scrollProgress, depth, size, position) {
@@ -71,12 +73,12 @@ function drawBoxcurveTree(scene, config, scrollProgress, depth, size, position) 
   }
   let color = style.fill ? style.fill.map((c) => Math.round(c * shadeFactor)) : [255,255,255];
   // Create the square as a thin box (plane)
-  const box = MeshBuilder.CreateBox('box'+Math.random(), { size: size, height: 0.1 }, scene);
-  box.position = new Vector3(x, y, z);
+  const box = BABYLON.MeshBuilder.CreateBox('box'+Math.random(), { size: size, height: 0.1 }, scene);
+  box.position = new BABYLON.Vector3(x, y, z);
   // Material
-  const mat = new StandardMaterial('mat'+Math.random(), scene);
+  const mat = new BABYLON.StandardMaterial('mat'+Math.random(), scene);
   mat.diffuseColor = rgbToBabylonColor(color);
-  mat.specularColor = Color3.Black();
+  mat.specularColor = BABYLON.Color3.Black();
   box.material = mat;
   // Recursion for branches
   const half = size / 2;
@@ -125,15 +127,15 @@ window.initializeBabylonSketch = function() {
   canvas.style.pointerEvents = 'none';
   rootDiv.appendChild(canvas);
   // Babylon engine and scene
-  const engine = new Engine(canvas, true);
-  const scene = new Scene(engine);
+  const engine = new BABYLON.Engine(canvas, true);
+  const scene = new BABYLON.Scene(engine);
   // Camera
-  const camera = new ArcRotateCamera('camera', Math.PI / 2, Math.PI / 2.5, 800, new Vector3(0, 0, 0), scene);
+  const camera = new BABYLON.ArcRotateCamera('camera', Math.PI / 2, Math.PI / 2.5, 800, new BABYLON.Vector3(0, 0, 0), scene);
   camera.attachControl(canvas, false);
   camera.inputs.clear(); // Disable user controls
   // Lighting
-  new HemisphericLight('hemi', new Vector3(0, 1, 0), scene);
-  new DirectionalLight('dir', new Vector3(1, 1, 2), scene);
+  new BABYLON.HemisphericLight('hemi', new BABYLON.Vector3(0, 1, 0), scene);
+  new BABYLON.DirectionalLight('dir', new BABYLON.Vector3(1, 1, 2), scene);
   // Render loop
   let config = window.config;
   let scrollProgress = 0;
@@ -149,7 +151,7 @@ window.initializeBabylonSketch = function() {
     const yPos = map(config.yPosition, 0, 100, -window.innerHeight / 2, window.innerHeight / 2);
     const zPos = config.zPosition || 0;
     const zoomFactor = map(scrollProgress, 0, 1, 1.0, config.maxZoom);
-    camera.setTarget(new Vector3(xPos, yPos, zPos));
+    camera.setTarget(new BABYLON.Vector3(xPos, yPos, zPos));
     camera.radius = 800 / zoomFactor;
     // Calculate normalized scroll progress for growth
     const normalizedScrollProgress = constrain(
