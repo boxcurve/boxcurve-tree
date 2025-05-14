@@ -205,22 +205,44 @@ class SVGExporter {
     
     console.log('SVG Export using depth:', maxDrawDepth);
     
-    // Create a test square as the first element (always visible)
-    const testSquare = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-    testSquare.setAttribute('x', -size/2);
-    testSquare.setAttribute('y', -size/2);
-    testSquare.setAttribute('width', size);
-    testSquare.setAttribute('height', size);
-    testSquare.setAttribute('fill', 'none');
-    testSquare.setAttribute('stroke', rgbToHex(window.config.brandColor));
-    testSquare.setAttribute('stroke-width', Math.max(1, window.config.strokeWeight || 1));
-    group.appendChild(testSquare);
-    
-    const p1 = [-size / 2, -size / 2]; // Top-left
-    const p2 = [size / 2, -size / 2];  // Top-right
-    
-    // Generate the tree recursively with 3D coordinates
-    this.generateTreeRecursive(group, [p1, p2], 0, maxDrawDepth, 0);
+    // Special handling for the trunk (depth=0)
+    if (depth === 0) {
+      // Draw the trunk (initial square) at the center
+      const trunkSize = size;
+      const halfSize = trunkSize / 2;
+      const trunkGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      
+      // Points for the trunk square
+      const trunkP1 = [-halfSize, -halfSize]; // Top-left
+      const trunkP2 = [halfSize, -halfSize];  // Top-right
+      const trunkP3 = [halfSize, halfSize];   // Bottom-right
+      const trunkP4 = [-halfSize, halfSize];  // Bottom-left
+      
+      // Create the trunk square
+      const trunkSquare = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      const trunkPath = `M ${trunkP1[0]} ${trunkP1[1]} L ${trunkP2[0]} ${trunkP2[1]} L ${trunkP3[0]} ${trunkP3[1]} L ${trunkP4[0]} ${trunkP4[1]} Z`;
+      trunkSquare.setAttribute('d', trunkPath);
+      
+      // Apply trunk styles - use baseColor for trunk
+      const trunkStyle = this.getStyleSVG(0, 0);
+      this.applyStyles(trunkSquare, trunkStyle, 1.0);
+      
+      trunkGroup.appendChild(trunkSquare);
+      group.appendChild(trunkGroup);
+      
+      // Now generate the branches starting from the top edge of the trunk
+      const p1 = [-halfSize, -halfSize]; 
+      const p2 = [halfSize, -halfSize];
+      
+      this.generateTreeRecursive(group, [p1, p2], 1, maxDrawDepth, 0);
+    } else {
+      // For branches (depth > 0), start normal generation
+      const p1 = [-size / 2, -size / 2]; // Top-left
+      const p2 = [size / 2, -size / 2];  // Top-right
+      
+      // Generate the tree recursively with 3D coordinates
+      this.generateTreeRecursive(group, [p1, p2], depth, maxDrawDepth, 0);
+    }
     
     return group;
   }
@@ -258,15 +280,22 @@ class SVGExporter {
     const p3 = [p2[0] + p1_to_p4[0], p2[1] + p1_to_p4[1]];
     const p4 = [p1[0] + p1_to_p4[0], p1[1] + p1_to_p4[1]];
     
-    // Create the square shape
-    const square = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    // Calculate depth for 3D rendering
+    let actualDepth = window.config.pixelDepth;
     
-    // Convert points to path
-    const d = `M ${p1[0]} ${p1[1]} L ${p2[0]} ${p2[1]} L ${p3[0]} ${p3[1]} L ${p4[0]} ${p4[1]} Z`;
-    square.setAttribute('d', d);
+    // Vary depth by level if enabled
+    if (window.config.depthByLevel) {
+      actualDepth = window.config.pixelDepth * (1.0 - (depth / window.config.maxDepth) * 0.5);
+    }
     
-    // Apply lighting effect if enabled
+    // Calculate back z-coordinate
+    const backZ = -actualDepth;
+    
+    // Calculate lighting effect if enabled
     let shadeFactor = 1.0;
+    let sideShadeFactor = 0.8; // Make sides slightly darker
+    let topShadeFactor = 0.9;  // Top slightly darker
+    let backShadeFactor = 0.7; // Back face darker
     
     if (window.config.enableLighting) {
       // Convert light angles to radians
@@ -285,34 +314,189 @@ class SVGExporter {
       // Map the dot product to shade
       const lightIntensityFactor = window.config.lightIntensity / 100;
       shadeFactor = 0.3 + 0.7 * Math.max(0, dotProduct) * lightIntensityFactor;
+      
+      // Adjust other shade factors based on main shade factor
+      sideShadeFactor *= shadeFactor;
+      topShadeFactor *= shadeFactor;
+      backShadeFactor *= shadeFactor;
     }
     
-    // Apply styles based on config
-    if (window.config.fillType === 'gradient') {
-      square.setAttribute('fill', 'url(#treeGradient)');
-    } else if (window.config.fillType === 'solid') {
-      const color = depth === 0 ? window.config.baseColor : window.config.brandColor;
-      // Apply shadeFactor to the color
-      const shadedColor = [
-        Math.round(color[0] * shadeFactor),
-        Math.round(color[1] * shadeFactor),
-        Math.round(color[2] * shadeFactor)
-      ];
-      square.setAttribute('fill', rgbToHex(shadedColor));
-    } else {
-      square.setAttribute('fill', 'none');
+    // Get style based on settings
+    const style = this.getStyleSVG(depth, scrollProgress);
+    
+    // Create group for the cube to hold all faces
+    const cubeGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    
+    // Only draw front and back faces if not using sidewalls style
+    if (style.fillType !== 'sidewalls') {
+      // Front face
+      const frontFace = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      const frontPath = `M ${p1[0]} ${p1[1]} L ${p2[0]} ${p2[1]} L ${p3[0]} ${p3[1]} L ${p4[0]} ${p4[1]} Z`;
+      frontFace.setAttribute('d', frontPath);
+      
+      // Apply styles to front face
+      this.applyStyles(frontFace, style, shadeFactor);
+      cubeGroup.appendChild(frontFace);
+      
+      // Back face only if we have depth
+      if (actualDepth > 0) {
+        const backFace = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        // Create offset points for back face to simulate 3D perspective
+        const backP1 = [p1[0], p1[1] + actualDepth];
+        const backP2 = [p2[0], p2[1] + actualDepth];
+        const backP3 = [p3[0], p3[1] + actualDepth];
+        const backP4 = [p4[0], p4[1] + actualDepth];
+        
+        const backPath = `M ${backP1[0]} ${backP1[1]} L ${backP2[0]} ${backP2[1]} L ${backP3[0]} ${backP3[1]} L ${backP4[0]} ${backP4[1]} Z`;
+        backFace.setAttribute('d', backPath);
+        
+        // Back face gets darker shading
+        this.applyStyles(backFace, style, backShadeFactor);
+        cubeGroup.appendChild(backFace);
+      }
     }
     
-    if (window.config.fillType === 'outline' || window.config.strokeWeight > 0) {
-      square.setAttribute('stroke', rgbToHex(window.config.brandColor));
-      square.setAttribute('stroke-width', window.config.strokeWeight);
+    // Add side walls if we have depth
+    if (actualDepth > 0) {
+      // Left face
+      const leftFace = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      const leftPath = `M ${p1[0]} ${p1[1]} L ${p4[0]} ${p4[1]} L ${p4[0]} ${p4[1] + actualDepth} L ${p1[0]} ${p1[1] + actualDepth} Z`;
+      leftFace.setAttribute('d', leftPath);
+      this.applyStyles(leftFace, style, sideShadeFactor);
+      cubeGroup.appendChild(leftFace);
+      
+      // Right face
+      const rightFace = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      const rightPath = `M ${p2[0]} ${p2[1]} L ${p3[0]} ${p3[1]} L ${p3[0]} ${p3[1] + actualDepth} L ${p2[0]} ${p2[1] + actualDepth} Z`;
+      rightFace.setAttribute('d', rightPath);
+      this.applyStyles(rightFace, style, sideShadeFactor);
+      cubeGroup.appendChild(rightFace);
+      
+      // Top face
+      const topFace = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      const topPath = `M ${p1[0]} ${p1[1]} L ${p2[0]} ${p2[1]} L ${p2[0]} ${p2[1] + actualDepth} L ${p1[0]} ${p1[1] + actualDepth} Z`;
+      topFace.setAttribute('d', topPath);
+      this.applyStyles(topFace, style, topShadeFactor);
+      cubeGroup.appendChild(topFace);
+      
+      // Bottom face
+      const bottomFace = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      const bottomPath = `M ${p4[0]} ${p4[1]} L ${p3[0]} ${p3[1]} L ${p3[0]} ${p3[1] + actualDepth} L ${p4[0]} ${p4[1] + actualDepth} Z`;
+      bottomFace.setAttribute('d', bottomPath);
+      this.applyStyles(bottomFace, style, sideShadeFactor);
+      cubeGroup.appendChild(bottomFace);
     }
     
-    parentGroup.appendChild(square);
+    parentGroup.appendChild(cubeGroup);
     
     return [p3, p4];
   }
+
+  // Helper function to apply styles consistently
+  applyStyles(element, style, shadeFactor) {
+    // Apply fill
+    if (style.fill) {
+      // Apply shade factor to the color
+      const shadedColor = [
+        Math.round(style.fill[0] * shadeFactor),
+        Math.round(style.fill[1] * shadeFactor),
+        Math.round(style.fill[2] * shadeFactor)
+      ];
+      element.setAttribute('fill', rgbToHex(shadedColor));
+    } else {
+      element.setAttribute('fill', 'none');
+    }
+    
+    // Apply stroke
+    if (style.outline) {
+      if (style.outline.length > 3) {
+        // Handle opacity
+        const strokeColor = rgbToHex([style.outline[0], style.outline[1], style.outline[2]]);
+        element.setAttribute('stroke', strokeColor);
+        element.setAttribute('stroke-opacity', style.outline[3] / 255);
+      } else {
+        element.setAttribute('stroke', rgbToHex(style.outline));
+      }
+      element.setAttribute('stroke-width', window.config.strokeWeight);
+    } else {
+      element.setAttribute('stroke', 'none');
+    }
+  }
+
+  // Get style based on depth and settings (mimics p5Sketch's getStyle)
+  getStyleSVG(depth, scrollProgress) {
+    // Determine color based on depth and settings
+    let fillColor, outlineColor;
+    
+    switch(window.config.fillType) {
+      case 'outline':
+        // Just outlines, no fill
+        fillColor = null;
+        outlineColor = window.config.brandColor;
+        break;
+        
+      case 'solid':
+        // Solid fill based on depth
+        fillColor = (depth === 0) ? window.config.baseColor : window.config.brandColor;
+        outlineColor = null;
+        break;
+        
+      case 'sidewalls':
+        // Side walls only - use fill color but no outline for faces
+        fillColor = (depth === 0) ? window.config.baseColor : window.config.brandColor;
+        outlineColor = window.config.brandColor; // Still need outline for the edges
+        break;
+        
+      case 'gradient':
+      default:
+        // Gradient fill based on depth
+        if (window.config.intermediateColors && window.config.intermediateColors.length > 0) {
+          const colorIndex = this.constrain(
+            this.mapValue(depth, 0, window.config.maxDepth, 0, window.config.intermediateColors.length - 1), 
+            0, 
+            window.config.intermediateColors.length - 1
+          );
+          const lowerIndex = Math.floor(colorIndex);
+          const upperIndex = Math.ceil(colorIndex);
+          const blendFactor = colorIndex - lowerIndex;
+          
+          if (lowerIndex === upperIndex) {
+            fillColor = window.config.intermediateColors[lowerIndex];
+          } else {
+            // Blend between colors
+            fillColor = [
+              this.lerp(window.config.intermediateColors[lowerIndex][0], window.config.intermediateColors[upperIndex][0], blendFactor),
+              this.lerp(window.config.intermediateColors[lowerIndex][1], window.config.intermediateColors[upperIndex][1], blendFactor),
+              this.lerp(window.config.intermediateColors[lowerIndex][2], window.config.intermediateColors[upperIndex][2], blendFactor)
+            ];
+          }
+        } else {
+          // Fallback if intermediate colors aren't available
+          fillColor = window.config.brandColor;
+        }
+        
+        // Progressively remove outline as we scroll
+        const outlineOpacity = this.mapValue(scrollProgress, 0.3, 0.7, 255, 0);
+        outlineColor = (outlineOpacity > 0) ? [...window.config.brandColor, outlineOpacity] : null;
+        break;
+    }
+    
+    return {
+      fill: fillColor,
+      outline: outlineColor,
+      fillType: window.config.fillType
+    };
+  }
+
+  // Helper math functions
+  constrain(value, min, max) {
+    return Math.min(Math.max(value, min), max);
+  }
   
+  lerp(start, end, amt) {
+    return start + (end - start) * amt;
+  }
+
   calculateTrianglePoints(p1, p2, depth, angle, mirror) {
     // Convert angle to radians
     let angle1 = Math.PI * ((90 - angle) / 180);
