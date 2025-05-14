@@ -227,32 +227,41 @@ class SVGExporter {
   }
 
   async generateSVGString(targetWidth, targetHeight) {
-    // --- First pass: collect all projected 2D points ---
-    const { size: treeRenderSize } = this.getCenteredTreeParams(targetWidth, targetHeight);
-    const xPos = 0;
-    const yPos = 0;
-    const zPos = window.config.zPosition || 0;
-    const effectiveTreeSize = treeRenderSize * (window.config.zoomFactor || 1.0);
-    const rotX = (window.config.rotationX || 0) * Math.PI / 180;
-    const rotY = (window.config.rotationY || 0) * Math.PI / 180;
-    const rotZ = (window.config.rotationZ || 0) * Math.PI / 180;
-    const p1 = vec3(-effectiveTreeSize / 2, -effectiveTreeSize / 2, 0);
-    const p2 = vec3(effectiveTreeSize / 2, -effectiveTreeSize / 2, 0);
-    const currentDepth = window.currentDepth || (window.config && window.config.currentDepth) || (window.config && window.config.startDepth) || 3;
+    // --- Match p5/q5 transform logic ---
+    const config = window.config;
+    // Map x/y position as in p5/q5
+    const xPos = mapValue(config.xPosition, 0, 100, -targetWidth/2, targetWidth/2);
+    const yPos = mapValue(config.yPosition, 0, 100, -targetHeight/2, targetHeight/2);
+    const zPos = config.zPosition || 0;
+    const rotX = (config.rotationX || 0) * Math.PI / 180;
+    const rotY = (config.rotationY || 0) * Math.PI / 180;
+    const rotZ = (config.rotationZ || 0) * Math.PI / 180;
+    // Use the same zoomFactor as the live view (should be set in window.config by the sketch)
+    const zoom = config.zoomFactor || 1.0;
+    // Use the same currentDepth as the live view
+    const currentDepth = window.currentDepth || (config && config.currentDepth) || (config && config.startDepth) || 3;
+    // Use startingSize as in p5/q5
+    const treeRenderSize = config.startingSize || Math.min(targetWidth, targetHeight) * 0.3;
+    // Initial points for the base square
+    const p1 = vec3(-treeRenderSize / 2, -treeRenderSize / 2, 0);
+    const p2 = vec3(treeRenderSize / 2, -treeRenderSize / 2, 0);
 
-    // Helper to collect all projected 2D points
+    // --- First pass: collect all projected 2D points with transforms ---
     const allPoints2D = [];
-    const collectPoints = (coordSet, depth, maxDepth, svgWidth, svgHeight, xOffset, yOffset, zOffset, rotX, rotY, rotZ, zoomVal) => {
+    const collectPoints = (coordSet, depth, maxDepth) => {
       if (depth >= maxDepth) return;
       let currentP1 = [...coordSet[0]];
       let currentP2 = [...coordSet[1]];
       const segmentSize = length3(sub3(currentP2, currentP1));
       const transformPoint = (pt) => {
         let v = [...pt];
+        // Apply SVG transform logic matching p5/q5
+        v = add3(v, [0, 0, zPos]);
         v = rotateX(v, rotX);
         v = rotateY(v, rotY);
         v = rotateZ(v, rotZ);
-        v = add3(v, [0, 0, zOffset]);
+        v = scale3(v, zoom);
+        v = add3(v, [xPos, yPos, 0]);
         return v;
       };
       const dir = normalize3(sub3(currentP2, currentP1));
@@ -264,16 +273,16 @@ class SVGExporter {
       const p3_orig = add3(currentP2, scale3(perp, segmentSize));
       const p4_orig = add3(currentP1, scale3(perp, segmentSize));
       const points3D = [currentP1, currentP2, p3_orig, p4_orig].map(pt => transformPoint(pt));
-      const points2D = points3D.map(pt => project3Dto2D(pt, svgWidth, svgHeight, 60, null));
+      const points2D = points3D.map(pt => project3Dto2D(pt, targetWidth, targetHeight, 60, null));
       allPoints2D.push(...points2D);
-      const nextSegmentSize = segmentSize * (window.config.scaleFactor || 0.75);
-      const branchAngle = window.config.branchAngle || 30;
+      const nextSegmentSize = segmentSize * (config.scaleFactor || 0.75);
+      const branchAngle = config.branchAngle || 30;
       const triangleCoordSets = this.calculateTrianglePoints3D(p3_orig, p4_orig, depth, branchAngle, false, nextSegmentSize);
       for (let nextCoordSet of triangleCoordSets) {
-        collectPoints(nextCoordSet, depth + 1, maxDepth, svgWidth, svgHeight, xOffset, yOffset, zOffset, rotX, rotY, rotZ, zoomVal);
+        collectPoints(nextCoordSet, depth + 1, maxDepth);
       }
     };
-    collectPoints([p1, p2], 0, currentDepth, targetWidth, targetHeight, xPos, yPos, zPos, rotX, rotY, rotZ, 1.0);
+    collectPoints([p1, p2], 0, currentDepth);
     // Compute bounding box
     let minX = Math.min(...allPoints2D.map(p => p[0]));
     let maxX = Math.max(...allPoints2D.map(p => p[0]));
@@ -285,9 +294,9 @@ class SVGExporter {
     const availableHeight = targetHeight * (1 - margin * 2);
     const treeWidth = maxX - minX;
     const treeHeight = maxY - minY;
-    const scale = Math.min(availableWidth / treeWidth, availableHeight / treeHeight);
-    const offsetX = targetWidth / 2 - ((minX + maxX) / 2) * scale;
-    const offsetY = targetHeight / 2 - ((minY + maxY) / 2) * scale;
+    const fitScale = Math.min(availableWidth / treeWidth, availableHeight / treeHeight);
+    const offsetX = targetWidth / 2 - ((minX + maxX) / 2) * fitScale;
+    const offsetY = targetHeight / 2 - ((minY + maxY) / 2) * fitScale;
 
     // --- Second pass: draw SVG with transform ---
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -307,12 +316,12 @@ class SVGExporter {
     });
     svg.appendChild(metadata);
     const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
-    if (window.config.fillType === 'gradient') {
+    if (config.fillType === 'gradient') {
         const gradient = document.createElementNS('http://www.w3.org/2000/svg', 'linearGradient');
         gradient.id = 'treeGradientSvg';
         gradient.setAttribute('gradientTransform', 'rotate(90)');
-        const baseColorHex = rgbToHex(window.config.baseColor);
-        const brandColorHex = rgbToHex(window.config.brandColor);
+        const baseColorHex = rgbToHex(config.baseColor);
+        const brandColorHex = rgbToHex(config.brandColor);
         const stopsData = [
             { offset: '0%', color: baseColorHex },
             { offset: '100%', color: brandColorHex }
@@ -326,100 +335,53 @@ class SVGExporter {
         defs.appendChild(gradient);
     }
     svg.appendChild(defs);
-    // Main group for the tree, applying scale and centering transform
+    // Main group for the tree, applying fit scale and centering transform
     const treeGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-    treeGroup.setAttribute('transform', `translate(${offsetX}, ${offsetY}) scale(${scale})`);
-    // Draw the tree for real
-    this.generateTree3DRecursiveSVG(treeGroup, [p1, p2], 0, currentDepth, targetWidth, targetHeight, xPos, yPos, zPos, rotX, rotY, rotZ, 1.0);
+    treeGroup.setAttribute('transform', `translate(${offsetX}, ${offsetY}) scale(${fitScale})`);
+    // Draw the tree for real, using the same transforms as above
+    const drawTree = (parentGroup, coordSet, depth, maxDepth) => {
+      if (depth >= maxDepth) return;
+      let currentP1 = [...coordSet[0]];
+      let currentP2 = [...coordSet[1]];
+      const segmentSize = length3(sub3(currentP2, currentP1));
+      const transformPoint = (pt) => {
+        let v = [...pt];
+        v = add3(v, [0, 0, zPos]);
+        v = rotateX(v, rotX);
+        v = rotateY(v, rotY);
+        v = rotateZ(v, rotZ);
+        v = scale3(v, zoom);
+        v = add3(v, [xPos, yPos, 0]);
+        return v;
+      };
+      const dir = normalize3(sub3(currentP2, currentP1));
+      const up = [0, 0, 1];
+      let perp = cross3(dir, up);
+      if (length3(perp) < 0.0001) perp = normalize3(cross3(dir, [0,1,0]));
+      if (length3(perp) < 0.0001) perp = [1,0,0];
+      perp = normalize3(perp);
+      const p3_orig = add3(currentP2, scale3(perp, segmentSize));
+      const p4_orig = add3(currentP1, scale3(perp, segmentSize));
+      const points3D = [currentP1, currentP2, p3_orig, p4_orig].map(pt => transformPoint(pt));
+      const points2D = points3D.map(pt => project3Dto2D(pt, targetWidth, targetHeight, 60, null));
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', `M ${points2D[0][0]} ${points2D[0][1]} L ${points2D[1][0]} ${points2D[1][1]} L ${points2D[2][0]} ${points2D[2][1]} L ${points2D[3][0]} ${points2D[3][1]} Z`);
+      const style = this.getStyleSVG(depth, 0);
+      this.applyStylesSVG(path, style, 1.0);
+      parentGroup.appendChild(path);
+      const nextSegmentSize = segmentSize * (config.scaleFactor || 0.75);
+      const branchAngle = config.branchAngle || 30;
+      const triangleCoordSets = this.calculateTrianglePoints3D(p3_orig, p4_orig, depth, branchAngle, false, nextSegmentSize);
+      for (let nextCoordSet of triangleCoordSets) {
+        drawTree(parentGroup, nextCoordSet, depth + 1, maxDepth);
+      }
+    };
+    drawTree.call(this, treeGroup, [p1, p2], 0, currentDepth);
     svg.appendChild(treeGroup);
     const serializer = new XMLSerializer();
     return serializer.serializeToString(svg);
   }
 
-  // --- Recursive 3D tree drawing for SVG (remains mostly the same) ---
-  // Ensure project3Dto2D uses a consistent FOV and camera distance if not matching live view
-  generateTree3DRecursiveSVG(parentGroup, coordSet, depth, maxDepth, 
-                             svgWidth, svgHeight, // These are for the projection's coordinate system
-                             xOffset, yOffset, zOffset, // These are the offsets for the root of this segment (relative to parent group's center)
-                             rotX, rotY, rotZ, zoomVal) { // zoomVal here is for the recursive scale, not global zoom
-    if (depth >= maxDepth) return;
-
-    const p1_orig = coordSet[0];
-    const p2_orig = coordSet[1];
-
-    // Apply transformations (rotation, zoom/scale, translation) to a copy of points
-    // The generateTree3DRecursiveSVG is called with initial points already effectively centered
-    // and scaled by effectiveTreeSize. Rotations and Z offset are applied based on config.
-    // The xOffset, yOffset here are if we were to draw sub-branches relative to something other than 0,0 of the current group.
-    // For the root call, xOffset and yOffset are 0 because the parent group is already translated.
-
-    let currentP1 = [...p1_orig];
-    let currentP2 = [...p2_orig];
-
-    // The base size of this segment
-    const segmentSize = length3(sub3(currentP2, currentP1)); 
-
-    // Transformation for the points of *this* square before projection
-    // These points are relative to the tree's own center (0,0) after parent group transform.
-    const transformPoint = (pt) => {
-      let v = [...pt];
-      // v = add3(v, [xOffset, yOffset, zOffset]); // Offsets are for the whole tree via group transform
-      // Rotations are applied to the whole tree structure
-      v = rotateX(v, rotX);
-      v = rotateY(v, rotY);
-      v = rotateZ(v, rotZ);
-      // zOffset from config is effectively a camera pull-back/push-in for the projection
-      v = add3(v, [0, 0, zOffset]); 
-      return v;
-    };
-
-    const dir = normalize3(sub3(currentP2, currentP1));
-    const up = [0, 0, 1]; // Z-up for 3D calculations before projection
-    let perp = cross3(dir, up);
-    if (length3(perp) < 0.0001) perp = normalize3(cross3(dir, [0,1,0])); // Fallback if dir is Z-axis
-    if (length3(perp) < 0.0001) perp = [1,0,0]; // Ultimate fallback
-    perp = normalize3(perp);
-
-    const p3_orig = add3(currentP2, scale3(perp, segmentSize));
-    const p4_orig = add3(currentP1, scale3(perp, segmentSize));
-
-    const points3D = [currentP1, currentP2, p3_orig, p4_orig].map(pt => transformPoint(pt));    
-
-    // Project to 2D SVG coordinates. 
-    // project3Dto2D maps to a coordinate system where 0,0 is top-left of svgWidth, svgHeight.
-    // The treeGroup is already translated so that its local (0,0) is the center of the SVG.
-    // So, the projection should effectively use svgWidth/2, svgHeight/2 as its conceptual center.
-    const points2D = points3D.map(pt => {
-        // Use a fixed FOV for SVG projection, or try to get from config if relevant
-        // The projection function itself handles mapping to view coordinates (width/2 + ..., height/2 - ...)
-        return project3Dto2D(pt, svgWidth, svgHeight, 60 /*fov*/, null /* default cameraZ */);
-    });
-
-    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    path.setAttribute('d', `M ${points2D[0][0]} ${points2D[0][1]} L ${points2D[1][0]} ${points2D[1][1]} L ${points2D[2][0]} ${points2D[2][1]} L ${points2D[3][0]} ${points2D[3][1]} Z`);
-    
-    const style = this.getStyleSVG(depth, 0); // scrollProgress for SVG is 0 for static export
-    this.applyStylesSVG(path, style, 1.0); // shadeFactor for SVG is 1.0 unless we simulate lighting
-    parentGroup.appendChild(path);
-
-    // Recursively draw branches
-    const nextSegmentSize = segmentSize * (window.config.scaleFactor || 0.75); 
-    const branchAngle = window.config.branchAngle || 30;
-
-    // Branch points are calculated in the current segment's coordinate system (before its own transformation)
-    // then transformed with the same rotations/z-offset for the recursive call.
-    // p3_orig and p4_orig are corners of the current square in its local 3D space before full transformation.
-    const triangleCoordSets = this.calculateTrianglePoints3D(p3_orig, p4_orig, depth, branchAngle, false, nextSegmentSize);
-
-    for (let nextCoordSet of triangleCoordSets) {
-      // nextCoordSet is [newP1, newP2] for the base of the next square, in local 3D space.
-      this.generateTree3DRecursiveSVG(parentGroup, nextCoordSet, depth + 1, maxDepth, 
-                                        svgWidth, svgHeight, 
-                                        xOffset, yOffset, zOffset, // Pass these through, they define tree's relation to group center
-                                        rotX, rotY, rotZ, zoomVal); // Pass rotations and base zoom
-    }
-  }
-  
   // Renamed from applyStyles to avoid conflict if this class is merged/used more broadly
   applyStylesSVG(element, style, shadeFactor) {
     if (style.fill) {
@@ -454,7 +416,9 @@ class SVGExporter {
   // mapValue, constrain, lerp, rgbToHex (if not imported), project3Dto2D, vector math helpers
   // should be here or imported/available globally.
   // For brevity, assuming they exist as previously defined.
-  mapValue(value, start1, stop1, start2, stop2) { return start2 + (stop2 - start2) * ((value - start1) / (stop1 - start1)); }
+  mapValue(val, istart, istop, ostart, ostop) {
+    return ostart + (ostop - ostart) * ((val - istart) / (istop - istart));
+  }
   constrain(value, min, max) { return Math.min(Math.max(value, min), max); }
   lerp(start, end, amt) { return start + (end - start) * amt; }
   getStyleSVG(depth, scrollProgress) { /* ...as defined before, ensure it uses window.config ... */ 
