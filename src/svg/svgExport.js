@@ -198,15 +198,26 @@ class SVGExporter {
     // Translate to the starting position
     group.setAttribute('transform', `translate(${x} ${y})`);
     
-    const p1 = [-size / 2, -size / 2]; // Top-left
-    const p2 = [size / 2, -size / 2];  // Top-right
-    
     // Get current depth from config like q5Sketch does
     const maxDrawDepth = typeof window.currentDepth !== 'undefined' ? 
       window.currentDepth : 
       (window.config.currentDepth || window.config.maxDepth);
     
     console.log('SVG Export using depth:', maxDrawDepth);
+    
+    // Create a test square as the first element (always visible)
+    const testSquare = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    testSquare.setAttribute('x', -size/2);
+    testSquare.setAttribute('y', -size/2);
+    testSquare.setAttribute('width', size);
+    testSquare.setAttribute('height', size);
+    testSquare.setAttribute('fill', 'none');
+    testSquare.setAttribute('stroke', rgbToHex(window.config.brandColor));
+    testSquare.setAttribute('stroke-width', Math.max(1, window.config.strokeWeight || 1));
+    group.appendChild(testSquare);
+    
+    const p1 = [-size / 2, -size / 2]; // Top-left
+    const p2 = [size / 2, -size / 2];  // Top-right
     
     // Generate the tree recursively with 3D coordinates
     this.generateTreeRecursive(group, [p1, p2], 0, maxDrawDepth, 0);

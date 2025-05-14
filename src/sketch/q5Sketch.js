@@ -892,6 +892,10 @@ function sketch(q) {
       // Map the normalized scroll progress to determine tree depth
       currentDepth = Math.floor(map(normalizedScrollProgress, 0, 1, window.config.startDepth, window.config.maxDepth));
       
+      // Store the currentDepth globally so it can be accessed by SVG exporter
+      window.currentDepth = currentDepth;
+      window.config.currentDepth = currentDepth;
+      
       // Calculate target zoom based on scroll
       targetZoom = map(scrollProgress, 0, 1, 1.0, window.config.maxZoom);
       
