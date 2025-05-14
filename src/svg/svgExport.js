@@ -113,40 +113,33 @@ class SVGExporter {
       // Create main group for the tree with current transformations
       const mainGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
       
-      // Use more precise transformation matching the p5/q5 sketch
-      // First center the tree in the SVG
-      mainGroup.setAttribute('transform', `translate(${width/2} ${height/2})`);
-      
-      // Apply position offsets based on config 
+      // --- Apply transforms in the same order as p5.js ---
+      // Center the tree
+      const centerX = width / 2;
+      const centerY = height / 2;
+      // Map config positions
       const xPos = this.mapValue(window.config.xPosition, 0, 100, -width/2, width/2);
       const yPos = this.mapValue(window.config.yPosition, 0, 100, -height/2, height/2);
-      
-      // Apply zoom factor if available
       const zoomFactor = window.config.zoomFactor || 1.0;
-      
-      // Apply 3D transformations in the EXACT same order as in the p5/q5 sketch
-      // This is critical for matching the on-screen view
-      const transformStr = `
-        translate(${xPos}, ${yPos})
-        scale(${zoomFactor})
-        rotateX(${window.config.rotationX}deg)
-        rotateY(${window.config.rotationY}deg)
-        rotate(${window.config.rotationZ}deg)
-      `;
-      
+      const rotationZ = window.config.rotationZ || 0;
+      // Compose SVG transform string (SVG uses degrees for rotate)
+      const transformStr = `translate(${centerX + xPos},${centerY + yPos}) scale(${zoomFactor}) rotate(${rotationZ})`;
       mainGroup.setAttribute('transform', transformStr);
       console.log('Applied transformations:', transformStr);
       
-      // Get the tree depth to use - directly from q5's currentDepth variable if available
+      // Get the tree depth to use
       const currentDepth = window.currentDepth || (window.config && window.config.currentDepth) 
         || (window.config && window.config.startDepth) || 3;
       console.log('Using tree depth for export:', currentDepth);
       
-      // Generate tree structure with 3D
-      console.log('Generating tree structure with size:', window.config.startingSize * scale);
-      const treeGroup = this.generateTree3DSVG(0, 0, window.config.startingSize * scale);
+      // --- Start tree with two points at the top of a square, just like p5.js ---
+      const size = window.config.startingSize * scale;
+      const p1 = [-size / 2, -size / 2];
+      const p2 = [size / 2, -size / 2];
+      // Generate the tree recursively (no trunk rectangle)
+      const treeGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      this.generateTreeRecursive(treeGroup, [p1, p2], 0, currentDepth, 0);
       mainGroup.appendChild(treeGroup);
-      
       svg.appendChild(mainGroup);
       
       // Convert SVG to string
