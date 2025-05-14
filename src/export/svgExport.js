@@ -10,14 +10,16 @@ function normalize3(a) { let l=length3(a); return l===0?a:scale3(a,1/l); }
 function rotateX(v, angle) { let c = Math.cos(angle), s = Math.sin(angle); return [v[0], v[1]*c-v[2]*s, v[1]*s+v[2]*c]; }
 function rotateY(v, angle) { let c = Math.cos(angle), s = Math.sin(angle); return [v[0]*c+v[2]*s, v[1], -v[0]*s+v[2]*c]; }
 function rotateZ(v, angle) { let c = Math.cos(angle), s = Math.sin(angle); return [v[0]*c-v[1]*s, v[0]*s+v[1]*c, v[2]]; }
-function project3Dto2D(v, width, height, fov=60, cameraZ=null) {
+function project3Dto2D(v, width, height, fov=45, cameraZ=null) {
   // Match p5.js WEBGL default cameraZ
   let fovRad = fov * Math.PI / 180;
   if (cameraZ === null) cameraZ = (height/2) / Math.tan(fovRad/2);
-  let scale = (height/2) / Math.tan(fovRad/2);
-  let z = v[2] + cameraZ;
-  if (z === 0) z = 0.0001;
-  return [ width/2 + v[0]*scale/z, height/2 - v[1]*scale/z ];
+  let scaleFactor = (height/2) / Math.tan(fovRad/2);
+  // Ensure positive effective Z (camera is looking along -Z)
+  let effectiveZ = v[2] + cameraZ;
+  if (Math.abs(effectiveZ) < 0.0001) effectiveZ = 0.0001;
+  // Standard perspective projection formula
+  return [ width/2 + v[0]*scaleFactor/effectiveZ, height/2 - v[1]*scaleFactor/effectiveZ ];
 }
 
 import { rgbToHex } from '../utils/helpers.js'; // Corrected path
@@ -188,12 +190,13 @@ class SVGExporter {
 
   // Helper to calculate the largest centered square/rect for the tree
   getCenteredTreeParams(width, height) {
-    // Use a margin (e.g. 10%) to avoid touching the edges
-    const margin = 0.1;
+    // Use a smaller margin to utilize more of the canvas
+    const margin = 0.15;
     const availableWidth = width * (1 - margin * 2);
     const availableHeight = height * (1 - margin * 2);
     // Use the smaller dimension for a square tree, or fit to available area
     const size = Math.min(availableWidth, availableHeight);
+    // Center in the SVG canvas
     const offsetX = width / 2;
     const offsetY = height / 2;
     return { size, offsetX, offsetY };
@@ -273,33 +276,39 @@ class SVGExporter {
     const treeGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     // The generateTree3DRecursiveSVG draws around (0,0) in its own coordinate system.
     // We translate this group to center it on the SVG canvas.
-    // No y-flip here, project3Dto2D should handle canvas-like coordinates.
     treeGroup.setAttribute('transform', `translate(${treeOffsetX}, ${treeOffsetY})`);
     
     // Match 3D parameters from config for the projection
     const xPos = 0; // Relative to the group's translated origin (center of SVG)
     const yPos = 0; // Relative to the group's translated origin
     const zPos = window.config.zPosition || 0;
-    // Adjust zoomFactor for SVG context if needed, or scale the 'treeRenderSize'
-    // The current treeRenderSize already tries to fit into the view with margin.
-    // The zoomFactor from config might make it too large or too small if not accounted for.
-    // Let's scale the base size by zoomFactor for the SVG version.
-    const effectiveTreeSize = treeRenderSize * (window.config.zoomFactor || 1.0);
     
+    // Use the tree size and zoom factor to scale the initial tree correctly
+    // Get zoom factor from config, using a reasonable default if not set
+    const zoomFactor = window.config.zoomFactor || 1.0;
+    // Scale the tree size based on zoom factor but avoid making it too large
+    const effectiveTreeSize = treeRenderSize * Math.min(zoomFactor, 1.5);
+    
+    // Get rotation values from config, convert to radians for math functions
     const rotX = (window.config.rotationX || 0) * Math.PI / 180;
     const rotY = (window.config.rotationY || 0) * Math.PI / 180;
     const rotZ = (window.config.rotationZ || 0) * Math.PI / 180;
 
-    const p1 = vec3(-effectiveTreeSize / 2, -effectiveTreeSize / 2, 0); // Initial points around (0,0,0)
+    // Initial points are centered at origin (0,0,0)
+    const p1 = vec3(-effectiveTreeSize / 2, -effectiveTreeSize / 2, 0);
     const p2 = vec3(effectiveTreeSize / 2, -effectiveTreeSize / 2, 0);
 
+    // Get current depth from config or use a reasonable default
     const currentDepth = window.currentDepth || (window.config && window.config.currentDepth) || 
                          (window.config && window.config.startDepth) || 3;
 
+    // Use a consistent FOV for SVG export that matches the live view
+    const exportFOV = window.config.fov || 45; // Use config FOV or a reasonable default
+
     this.generateTree3DRecursiveSVG(treeGroup, [p1, p2], 0, currentDepth, 
-                                      targetWidth, targetHeight, // Pass target W/H for projection context
+                                      targetWidth, targetHeight, 
                                       xPos, yPos, zPos, rotX, rotY, rotZ, 
-                                      1.0); // Zoom factor for recursive is 1, base size already scaled
+                                      1.0, exportFOV); // Pass FOV to ensure consistent projection
     svg.appendChild(treeGroup);
 
     const serializer = new XMLSerializer();
@@ -307,21 +316,14 @@ class SVGExporter {
   }
 
   // --- Recursive 3D tree drawing for SVG (remains mostly the same) ---
-  // Ensure project3Dto2D uses a consistent FOV and camera distance if not matching live view
   generateTree3DRecursiveSVG(parentGroup, coordSet, depth, maxDepth, 
-                             svgWidth, svgHeight, // These are for the projection's coordinate system
-                             xOffset, yOffset, zOffset, // These are the offsets for the root of this segment (relative to parent group's center)
-                             rotX, rotY, rotZ, zoomVal) { // zoomVal here is for the recursive scale, not global zoom
+                             svgWidth, svgHeight, 
+                             xOffset, yOffset, zOffset, 
+                             rotX, rotY, rotZ, zoomVal, fov) {
     if (depth >= maxDepth) return;
 
     const p1_orig = coordSet[0];
     const p2_orig = coordSet[1];
-
-    // Apply transformations (rotation, zoom/scale, translation) to a copy of points
-    // The generateTree3DRecursiveSVG is called with initial points already effectively centered
-    // and scaled by effectiveTreeSize. Rotations and Z offset are applied based on config.
-    // The xOffset, yOffset here are if we were to draw sub-branches relative to something other than 0,0 of the current group.
-    // For the root call, xOffset and yOffset are 0 because the parent group is already translated.
 
     let currentP1 = [...p1_orig];
     let currentP2 = [...p2_orig];
@@ -330,15 +332,13 @@ class SVGExporter {
     const segmentSize = length3(sub3(currentP2, currentP1)); 
 
     // Transformation for the points of *this* square before projection
-    // These points are relative to the tree's own center (0,0) after parent group transform.
     const transformPoint = (pt) => {
       let v = [...pt];
-      // v = add3(v, [xOffset, yOffset, zOffset]); // Offsets are for the whole tree via group transform
-      // Rotations are applied to the whole tree structure
+      // Apply rotations in the correct order
       v = rotateX(v, rotX);
       v = rotateY(v, rotY);
       v = rotateZ(v, rotZ);
-      // zOffset from config is effectively a camera pull-back/push-in for the projection
+      // Apply Z offset for depth positioning
       v = add3(v, [0, 0, zOffset]); 
       return v;
     };
@@ -355,14 +355,9 @@ class SVGExporter {
 
     const points3D = [currentP1, currentP2, p3_orig, p4_orig].map(pt => transformPoint(pt));    
 
-    // Project to 2D SVG coordinates. 
-    // project3Dto2D maps to a coordinate system where 0,0 is top-left of svgWidth, svgHeight.
-    // The treeGroup is already translated so that its local (0,0) is the center of the SVG.
-    // So, the projection should effectively use svgWidth/2, svgHeight/2 as its conceptual center.
+    // Project 3D points to 2D with consistent FOV
     const points2D = points3D.map(pt => {
-        // Use a fixed FOV for SVG projection, or try to get from config if relevant
-        // The projection function itself handles mapping to view coordinates (width/2 + ..., height/2 - ...)
-        return project3Dto2D(pt, svgWidth, svgHeight, 60 /*fov*/, null /* default cameraZ */);
+        return project3Dto2D(pt, svgWidth, svgHeight, fov, null);
     });
 
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
@@ -377,16 +372,14 @@ class SVGExporter {
     const branchAngle = window.config.branchAngle || 30;
 
     // Branch points are calculated in the current segment's coordinate system (before its own transformation)
-    // then transformed with the same rotations/z-offset for the recursive call.
-    // p3_orig and p4_orig are corners of the current square in its local 3D space before full transformation.
     const triangleCoordSets = this.calculateTrianglePoints3D(p3_orig, p4_orig, depth, branchAngle, false, nextSegmentSize);
 
     for (let nextCoordSet of triangleCoordSets) {
-      // nextCoordSet is [newP1, newP2] for the base of the next square, in local 3D space.
+      // Pass the FOV parameter to keep the projection consistent
       this.generateTree3DRecursiveSVG(parentGroup, nextCoordSet, depth + 1, maxDepth, 
                                         svgWidth, svgHeight, 
-                                        xOffset, yOffset, zOffset, // Pass these through, they define tree's relation to group center
-                                        rotX, rotY, rotZ, zoomVal); // Pass rotations and base zoom
+                                        xOffset, yOffset, zOffset,
+                                        rotX, rotY, rotZ, zoomVal, fov);
     }
   }
   
@@ -541,39 +534,19 @@ if (typeof vec3 === 'undefined') {
     window.rotateX = function(v, angle) { let c = Math.cos(angle), s = Math.sin(angle); return [v[0], v[1]*c-v[2]*s, v[1]*s+v[2]*c]; };
     window.rotateY = function(v, angle) { let c = Math.cos(angle), s = Math.sin(angle); return [v[0]*c+v[2]*s, v[1], -v[0]*s+v[2]*c]; };
     window.rotateZ = function(v, angle) { let c = Math.cos(angle), s = Math.sin(angle); return [v[0]*c-v[1]*s, v[0]*s+v[1]*c, v[2]]; };
-    window.project3Dto2D = function(v, width, height, fov=60, cameraZ=null) {
+    window.project3Dto2D = function(v, svgWidth, svgHeight, fov=45, cameraZ=null) {
       let fovRad = fov * Math.PI / 180;
-      if (cameraZ === null) cameraZ = (height/2) / Math.tan(fovRad/2);
-      // Corrected projection: v[2] is depth. Add cameraZ to it.
-      // If v[2] is positive (towards viewer from origin), and cameraZ is positive (camera offset),
-      // then effective Z for perspective division is v[2] + cameraZ.
-      // If objects are at negative Z (away from viewer), then effective Z is -v[2] + cameraZ or cameraZ - v[2].
-      // Assuming objects are drawn around z=0 and camera looks along -Z, then points have z values.
-      // A common convention is camera at (0,0,cameraZ) looking at (0,0,0).
-      // Points (vx,vy,vz) are projected. Perspective factor is cameraZ / (cameraZ - vz) or similar.
-      // The p5.js WEBGL default camera places the origin at the center of the screen.
-      // The camera is at (0, 0, (height/2) / tan(PI*30.0/180.0)) by default.
-      // It looks towards negative Z.
-      // So a point (x,y,z) will have its z value relative to the world origin.
-      // The effective depth for perspective is cameraZ - z_world.
-      // The current formula `z = v[2] + cameraZ` implies v[2] is positive *away* from camera, or camera is at -cameraZ.
-      // Let's assume standard camera at +Z looking at origin, so objects at Z=0 are cameraZ away.
-      // Points v = [x,y,z_obj] where z_obj is object's z coord.
-      // Effective depth = cameraZ - z_obj (if camera looks along -Z and z_obj increases away from cam)
-      // Or effective_depth = z_obj + cameraZ (if z_obj is positive towards camera, and camera is at origin looking along +Z, this implies camera is at -cameraZ)
-      // The original `height/2 - v[1]*scale/z` inverts Y. This is good for screen coords.
-
-      // Let's stick to the existing projection formula which seemed to work for p5 WEBGL-like views.
-      // It implies v[2] is positive along the view direction if cameraZ pulls the origin back.
+      if (cameraZ === null) cameraZ = (svgHeight/2) / Math.tan(fovRad/2);
+      
+      // Ensure positive effective Z to avoid division by zero or negative values
       let effectiveZ = v[2] + cameraZ;
-      if (Math.abs(effectiveZ) < 0.0001) effectiveZ = effectiveZ < 0 ? -0.0001 : 0.0001;
-      let scaleFactor = ( (height/2) / Math.tan(fovRad/2) ) / effectiveZ;
-      // The projection is onto a plane at Z=0, camera is at Z = (height/2)/tan(fov/2).
-      // Screen X = worldX * (focalLength / worldZ_from_camera) + screenCenterX
-      // Screen Y = worldY * (focalLength / worldZ_from_camera) + screenCenterY
-      // Here, focalLength is implied by (height/2)/tan(fov/2). WorldZ_from_camera is `effectiveZ`.
-      // `svgWidth/2` and `svgHeight/2` are screen centers.
-      return [ svgWidth/2 + v[0] * scaleFactor, svgHeight/2 - v[1] * scaleFactor ]; // Y is inverted for screen coords
+      if (Math.abs(effectiveZ) < 0.0001) effectiveZ = 0.0001;
+      
+      // Calculate scale factor based on FOV and effective Z
+      let scaleFactor = ((svgHeight/2) / Math.tan(fovRad/2)) / effectiveZ;
+      
+      // Apply standard perspective projection with consistent center point
+      return [svgWidth/2 + v[0] * scaleFactor, svgHeight/2 - v[1] * scaleFactor];
     };
 }
 
