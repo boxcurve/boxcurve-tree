@@ -129,10 +129,37 @@ class SVGExporter {
       mainGroup.setAttribute('transform', transformStr);
       console.log('Applied transformations:', transformStr);
       
+      // Get the tree depth to use - directly from q5's currentDepth variable if available
+      const currentDepth = window.currentDepth || (window.config && window.config.currentDepth) 
+        || (window.config && window.config.startDepth) || 3;
+      console.log('Using tree depth for export:', currentDepth);
+      
       // Generate tree structure with 3D
       console.log('Generating tree structure with size:', window.config.startingSize * scale);
       const treeGroup = this.generateTree3DSVG(0, 0, window.config.startingSize * scale);
       mainGroup.appendChild(treeGroup);
+      
+      // Add a debug square to ensure something is visible
+      const debugSquare = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      debugSquare.setAttribute('x', -100);
+      debugSquare.setAttribute('y', -100);
+      debugSquare.setAttribute('width', 200);
+      debugSquare.setAttribute('height', 200);
+      debugSquare.setAttribute('fill', 'none');
+      debugSquare.setAttribute('stroke', rgbToHex(window.config.brandColor));
+      debugSquare.setAttribute('stroke-width', '2');
+      treeGroup.appendChild(debugSquare);
+      
+      // Add current config parameters as text for debugging
+      const debugText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      debugText.setAttribute('x', -90);
+      debugText.setAttribute('y', 150);
+      debugText.setAttribute('fill', rgbToHex(window.config.brandColor));
+      debugText.setAttribute('font-family', 'Arial');
+      debugText.setAttribute('font-size', '12');
+      debugText.textContent = `Depth: ${currentDepth}, Size: ${window.config.startingSize}`;
+      treeGroup.appendChild(debugText);
+      
       svg.appendChild(mainGroup);
       
       // Convert SVG to string
@@ -171,13 +198,18 @@ class SVGExporter {
     // Translate to the starting position
     group.setAttribute('transform', `translate(${x} ${y})`);
     
-    if (depth > 0) {
-      const p1 = [-size / 2, -size / 2]; // Top-left
-      const p2 = [size / 2, -size / 2];  // Top-right
-      
-      // Generate the tree recursively with 3D coordinates
-      this.generateTreeRecursive(group, [p1, p2], 0, window.config.maxDepth, 0);
-    }
+    const p1 = [-size / 2, -size / 2]; // Top-left
+    const p2 = [size / 2, -size / 2];  // Top-right
+    
+    // Get current depth from config like q5Sketch does
+    const maxDrawDepth = typeof window.currentDepth !== 'undefined' ? 
+      window.currentDepth : 
+      (window.config.currentDepth || window.config.maxDepth);
+    
+    console.log('SVG Export using depth:', maxDrawDepth);
+    
+    // Generate the tree recursively with 3D coordinates
+    this.generateTreeRecursive(group, [p1, p2], 0, maxDrawDepth, 0);
     
     return group;
   }
