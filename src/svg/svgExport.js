@@ -1,3 +1,17 @@
+// 3D Vector/Matrix Math Utilities (at top of file, outside class)
+function vec3(x, y, z) { return [x, y, z]; }
+function add3(a, b) { return [a[0]+b[0], a[1]+b[1], a[2]+b[2]]; }
+function sub3(a, b) { return [a[0]-b[0], a[1]-b[1], a[2]-b[2]]; }
+function scale3(a, s) { return [a[0]*s, a[1]*s, a[2]*s]; }
+function dot3(a, b) { return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]; }
+function cross3(a, b) { return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]; }
+function length3(a) { return Math.sqrt(dot3(a,a)); }
+function normalize3(a) { let l=length3(a); return l===0?a:scale3(a,1/l); }
+function rotateX(v, angle) { let c = Math.cos(angle), s = Math.sin(angle); return [v[0], v[1]*c-v[2]*s, v[1]*s+v[2]*c]; }
+function rotateY(v, angle) { let c = Math.cos(angle), s = Math.sin(angle); return [v[0]*c+v[2]*s, v[1], -v[0]*s+v[2]*c]; }
+function rotateZ(v, angle) { let c = Math.cos(angle), s = Math.sin(angle); return [v[0]*c-v[1]*s, v[0]*s+v[1]*c, v[2]]; }
+function project3Dto2D(v, width, height, fov=60, cameraZ=500) { let fovRad = fov * Math.PI / 180; let scale = (height/2) / Math.tan(fovRad/2); let z = v[2] + cameraZ; if (z === 0) z = 0.0001; return [ width/2 + v[0]*scale/z, height/2 - v[1]*scale/z ]; }
+
 import { rgbToHex } from '../utils/helpers.js';
 
 // SVG Export Module
@@ -60,20 +74,14 @@ class SVGExporter {
   async exportTreeAsSVG(quality = 'standard') {
     console.log('Starting SVG export with quality:', quality);
     try {
-      // Create SVG element
-      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      console.log('SVG element created');
-      
-      // Set SVG attributes based on quality
       const scale = quality === 'high' ? 2 : 1;
       const width = window.innerWidth * scale;
       const height = window.innerHeight * scale;
-      
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       svg.setAttribute('width', width);
       svg.setAttribute('height', height);
       svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
       svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-      console.log('SVG attributes set:', { width, height, scale });
       
       // Add metadata
       const metadata = document.createElementNS('http://www.w3.org/2000/svg', 'metadata');
@@ -110,37 +118,25 @@ class SVGExporter {
       svg.appendChild(defs);
       console.log('Gradient definitions added');
       
-      // Create main group for the tree with current transformations
-      const mainGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-      
-      // --- Apply transforms in the same order as p5.js ---
-      // Center the tree
-      const centerX = width / 2;
-      const centerY = height / 2;
-      // Map config positions
-      const xPos = this.mapValue(window.config.xPosition, 0, 100, -width/2, width/2);
-      const yPos = this.mapValue(window.config.yPosition, 0, 100, -height/2, height/2);
+      // --- 3D transform parameters from config ---
+      const xPos = this.mapValue(window.config.xPosition, 0, 100, 0, 0); // handled in 3D
+      const yPos = this.mapValue(window.config.yPosition, 0, 100, 0, 0);
+      const zPos = window.config.zPosition || 0;
       const zoomFactor = window.config.zoomFactor || 1.0;
-      const rotationZ = window.config.rotationZ || 0;
-      // Compose SVG transform string (SVG uses degrees for rotate)
-      const transformStr = `translate(${centerX + xPos},${centerY + yPos}) scale(${zoomFactor}) rotate(${rotationZ})`;
-      mainGroup.setAttribute('transform', transformStr);
-      console.log('Applied transformations:', transformStr);
-      
-      // Get the tree depth to use
+      const rotX = (window.config.rotationX || 0) * Math.PI/180;
+      const rotY = (window.config.rotationY || 0) * Math.PI/180;
+      const rotZ = (window.config.rotationZ || 0) * Math.PI/180;
+      // --- Tree root points (in 3D) ---
+      const size = window.config.startingSize * scale;
+      const p1 = vec3(-size/2, -size/2, 0);
+      const p2 = vec3(size/2, -size/2, 0);
+      // --- SVG group for tree ---
+      const treeGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      // --- Recursive tree drawing ---
       const currentDepth = window.currentDepth || (window.config && window.config.currentDepth) 
         || (window.config && window.config.startDepth) || 3;
-      console.log('Using tree depth for export:', currentDepth);
-      
-      // --- Start tree with two points at the top of a square, just like p5.js ---
-      const size = window.config.startingSize * scale;
-      const p1 = [-size / 2, -size / 2];
-      const p2 = [size / 2, -size / 2];
-      // Generate the tree recursively (no trunk rectangle)
-      const treeGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-      this.generateTreeRecursive(treeGroup, [p1, p2], 0, currentDepth, 0);
-      mainGroup.appendChild(treeGroup);
-      svg.appendChild(mainGroup);
+      this.generateTree3DRecursiveSVG(treeGroup, [p1, p2], 0, currentDepth, width, height, xPos, yPos, zPos, rotX, rotY, rotZ, zoomFactor);
+      svg.appendChild(treeGroup);
       
       // Convert SVG to string
       const serializer = new XMLSerializer();
@@ -169,214 +165,53 @@ class SVGExporter {
     return start2 + (stop2 - start2) * ((value - start1) / (stop1 - start1));
   }
 
-  // New tree generation method that matches the q5 approach
-  generateTree3DSVG(x, y, size, depth = 0) {
-    const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-    
-    if (depth >= window.config.maxDepth) return group;
-    
-    // Translate to the starting position
-    group.setAttribute('transform', `translate(${x} ${y})`);
-    
-    // Get current depth from config like q5Sketch does
-    const maxDrawDepth = typeof window.currentDepth !== 'undefined' ? 
-      window.currentDepth : 
-      (window.config.currentDepth || window.config.maxDepth);
-    
-    console.log('SVG Export using depth:', maxDrawDepth);
-    
-    // Special handling for the trunk (depth=0)
-    if (depth === 0) {
-      // Draw the trunk (initial square) at the center
-      const trunkSize = size;
-      const halfSize = trunkSize / 2;
-      const trunkGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-      
-      // Create a clean, simple trunk with proper dimensions
-      // Just use a single rectangle for the trunk with the correct proportions
-      const trunk = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-      trunk.setAttribute('x', -halfSize);
-      trunk.setAttribute('y', -halfSize);
-      trunk.setAttribute('width', size);
-      trunk.setAttribute('height', size * 3); // Make the trunk taller with proper ratio
-      
-      // Get the trunk style
-      const trunkStyle = this.getStyleSVG(0, 0);
-      if (trunkStyle.fill) {
-        trunk.setAttribute('fill', rgbToHex(trunkStyle.fill));
-      } else {
-        trunk.setAttribute('fill', 'none');
-      }
-      
-      if (trunkStyle.outline) {
-        trunk.setAttribute('stroke', rgbToHex(trunkStyle.outline));
-        trunk.setAttribute('stroke-width', window.config.strokeWeight);
-      } else {
-        trunk.setAttribute('stroke', 'none');
-      }
-      
-      trunkGroup.appendChild(trunk);
-      group.appendChild(trunkGroup);
-      
-      // Now generate the branches starting from the top edge of the trunk
-      const p1 = [-halfSize, -halfSize]; 
-      const p2 = [halfSize, -halfSize];
-      
-      this.generateTreeRecursive(group, [p1, p2], 1, maxDrawDepth, 0);
-    } else {
-      // For branches (depth > 0), start normal generation
-      const p1 = [-size / 2, -size / 2]; // Top-left
-      const p2 = [size / 2, -size / 2];  // Top-right
-      
-      // Generate the tree recursively with 3D coordinates
-      this.generateTreeRecursive(group, [p1, p2], depth, maxDrawDepth, 0);
-    }
-    
-    return group;
-  }
-  
-  generateTreeRecursive(parentGroup, coordSet, depth, maxDepth, scrollProgress) {
+  // --- Recursive 3D tree drawing for SVG ---
+  generateTree3DRecursiveSVG(parentGroup, coordSet, depth, maxDepth, width, height, xPos, yPos, zPos, rotX, rotY, rotZ, zoomFactor) {
     if (depth >= maxDepth) return;
-    
     const p1 = coordSet[0];
     const p2 = coordSet[1];
-    
-    // Draw the cube (square in SVG)
-    const cubeCoordSet = this.drawCube3DSVG(parentGroup, p1, p2, depth, scrollProgress);
-    
-    // Calculate next squares size
-    const size = Math.sqrt(
-      Math.pow(p1[0] - p2[0], 2) + 
-      Math.pow(p1[1] - p2[1], 2)
-    );
+    // Calculate the other two points of the square in 3D
+    const p1_to_p2 = sub3(p1, p2);
+    const p1_to_p4 = [-p1_to_p2[1], p1_to_p2[0], 0];
+    const p3 = add3(p2, p1_to_p4);
+    const p4 = add3(p1, p1_to_p4);
+    // Transform and project all points
+    const points3D = [p1, p2, p3, p4];
+    const points2D = points3D.map(pt => {
+      let v = pt;
+      v = add3(v, [xPos, yPos, zPos]);
+      v = scale3(v, zoomFactor);
+      v = rotateX(v, rotX);
+      v = rotateY(v, rotY);
+      v = rotateZ(v, rotZ);
+      return project3Dto2D(v, width, height);
+    });
+    // Draw SVG path for the square
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', `M ${points2D[0][0]},${points2D[0][1]} L ${points2D[1][0]},${points2D[1][1]} L ${points2D[2][0]},${points2D[2][1]} L ${points2D[3][0]},${points2D[3][1]} Z`);
+    const style = this.getStyleSVG(depth, 0);
+    this.applyStyles(path, style, 1.0);
+    parentGroup.appendChild(path);
+    // Recursively draw branches
+    const size = length3(sub3(p1, p2));
     const nextSize = size * window.config.scaleFactor;
-    
-    // Draw the triangle for branch connection (uses the same math as q5Sketch.js)
-    const triangleCoordSets = this.calculateTrianglePoints(cubeCoordSet[0], cubeCoordSet[1], depth, window.config.branchAngle, false);
-    
-    // Continue with recursion for next branches
+    const triangleCoordSets = this.calculateTrianglePoints3D(points3D[2], points3D[3], depth, window.config.branchAngle, false, nextSize);
     for (let nextCoordSet of triangleCoordSets) {
-      this.generateTreeRecursive(parentGroup, nextCoordSet, depth + 1, maxDepth, scrollProgress);
+      this.generateTree3DRecursiveSVG(parentGroup, nextCoordSet, depth + 1, maxDepth, width, height, xPos, yPos, zPos, rotX, rotY, rotZ, zoomFactor);
     }
   }
-  
-  drawCube3DSVG(parentGroup, p1, p2, depth, scrollProgress) {
-    // Calculate the other two points of the square (in 3D)
-    const p1_to_p2 = [p1[0] - p2[0], p1[1] - p2[1]];
-    const p1_to_p4 = [-p1_to_p2[1], p1_to_p2[0]];
-    
-    const p3 = [p2[0] + p1_to_p4[0], p2[1] + p1_to_p4[1]];
-    const p4 = [p1[0] + p1_to_p4[0], p1[1] + p1_to_p4[1]];
-    
-    // Calculate depth for 3D rendering
-    let actualDepth = window.config.pixelDepth;
-    
-    // Vary depth by level if enabled
-    if (window.config.depthByLevel) {
-      actualDepth = window.config.pixelDepth * (1.0 - (depth / window.config.maxDepth) * 0.5);
-    }
-    
-    // Scale depth based on size for consistent appearance
-    const size = Math.sqrt(Math.pow(p2[0] - p1[0], 2) + Math.pow(p2[1] - p1[1], 2));
-    const scaledDepth = actualDepth * (size / 100); // Scale based on size
-    
-    // Calculate lighting effect if enabled
-    let shadeFactor = 1.0;
-    let sideShadeFactor = 0.85; // Make sides slightly darker
-    let topShadeFactor = 0.9;  // Top slightly darker
-    let backShadeFactor = 0.7; // Back face darker
-    
-    if (window.config.enableLighting) {
-      // Convert light angles to radians
-      const lightX = (window.config.lightAngleX * Math.PI) / 180;
-      const lightY = (window.config.lightAngleY * Math.PI) / 180;
-      
-      // Calculate light direction vector (simplified)
-      const lightDirX = Math.cos(lightY) * Math.sin(lightX);
-      const lightDirY = Math.sin(lightY);
-      const lightDirZ = Math.cos(lightY) * Math.cos(lightX);
-      
-      // We'll use a simple directional lighting model
-      // The face normal is just (0, 0, 1) for the front face
-      const dotProduct = lightDirZ; // Simplified dot product for front face
-      
-      // Map the dot product to shade
-      const lightIntensityFactor = window.config.lightIntensity / 100;
-      shadeFactor = 0.3 + 0.7 * Math.max(0, dotProduct) * lightIntensityFactor;
-      
-      // Adjust other shade factors based on main shade factor
-      sideShadeFactor *= shadeFactor;
-      topShadeFactor *= shadeFactor;
-      backShadeFactor *= shadeFactor;
-    }
-    
-    // Get style based on settings
-    const style = this.getStyleSVG(depth, scrollProgress);
-    
-    // Create group for the cube to hold all faces
-    const cubeGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-    
-    // Only draw front and back faces if not using sidewalls style
-    if (style.fillType !== 'sidewalls') {
-      // Front face
-      const frontFace = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      const frontPath = `M ${p1[0]} ${p1[1]} L ${p2[0]} ${p2[1]} L ${p3[0]} ${p3[1]} L ${p4[0]} ${p4[1]} Z`;
-      frontFace.setAttribute('d', frontPath);
-      
-      // Apply styles to front face
-      this.applyStyles(frontFace, style, shadeFactor);
-      cubeGroup.appendChild(frontFace);
-    }
-    
-    // Apply correct visual 3D effect
-    if (actualDepth > 0) {
-      // Use offset for 3D depth effect - simulating perspective
-      const depthOffset = scaledDepth * 0.5; // Half of the actual depth
-      
-      // Left face - correct coordinates for proper 3D appearance
-      const leftFace = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      const leftPath = `M ${p1[0]} ${p1[1]} L ${p4[0]} ${p4[1]} L ${p4[0] + depthOffset} ${p4[1] + scaledDepth} L ${p1[0] + depthOffset} ${p1[1] + scaledDepth} Z`;
-      leftFace.setAttribute('d', leftPath);
-      this.applyStyles(leftFace, style, sideShadeFactor);
-      cubeGroup.appendChild(leftFace);
-      
-      // Right face - correct coordinates for proper 3D appearance
-      const rightFace = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      const rightPath = `M ${p2[0]} ${p2[1]} L ${p3[0]} ${p3[1]} L ${p3[0] + depthOffset} ${p3[1] + scaledDepth} L ${p2[0] + depthOffset} ${p2[1] + scaledDepth} Z`;
-      rightFace.setAttribute('d', rightPath);
-      this.applyStyles(rightFace, style, sideShadeFactor);
-      cubeGroup.appendChild(rightFace);
-      
-      // Top face - correct coordinates for proper 3D appearance
-      const topFace = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      const topPath = `M ${p1[0]} ${p1[1]} L ${p2[0]} ${p2[1]} L ${p2[0] + depthOffset} ${p2[1] + scaledDepth} L ${p1[0] + depthOffset} ${p1[1] + scaledDepth} Z`;
-      topFace.setAttribute('d', topPath);
-      this.applyStyles(topFace, style, topShadeFactor);
-      cubeGroup.appendChild(topFace);
-      
-      // Bottom face - correct coordinates for proper 3D appearance
-      const bottomFace = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      const bottomPath = `M ${p4[0]} ${p4[1]} L ${p3[0]} ${p3[1]} L ${p3[0] + depthOffset} ${p3[1] + scaledDepth} L ${p4[0] + depthOffset} ${p4[1] + scaledDepth} Z`;
-      bottomFace.setAttribute('d', bottomPath);
-      this.applyStyles(bottomFace, style, sideShadeFactor);
-      cubeGroup.appendChild(bottomFace);
-      
-      // Only draw back face if not using sidewalls style
-      if (style.fillType !== 'sidewalls') {
-        // Back face - correct coordinates for proper 3D appearance
-        const backFace = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-        const backPath = `M ${p1[0] + depthOffset} ${p1[1] + scaledDepth} L ${p2[0] + depthOffset} ${p2[1] + scaledDepth} L ${p3[0] + depthOffset} ${p3[1] + scaledDepth} L ${p4[0] + depthOffset} ${p4[1] + scaledDepth} Z`;
-        backFace.setAttribute('d', backPath);
-        
-        // Back face gets darker shading
-        this.applyStyles(backFace, style, backShadeFactor);
-        cubeGroup.appendChild(backFace);
-      }
-    }
-    
-    parentGroup.appendChild(cubeGroup);
-    
-    return [p3, p4];
+
+  calculateTrianglePoints3D(p1, p2, depth, angle, mirror, nextSize) {
+    let angle1 = Math.PI * ((90 - angle) / 180);
+    let angle2 = Math.PI * (angle / 180);
+    if (mirror) [angle1, angle2] = [angle2, angle1];
+    const angle3 = Math.PI - angle1 - angle2;
+    const p1_to_p2 = sub3(p2, p1);
+    const length_p1_to_p2 = length3(p1_to_p2);
+    const length_p1_to_p3 = length_p1_to_p2 * Math.sin(angle2) / Math.sin(angle3);
+    const perp = normalize3([-p1_to_p2[1], p1_to_p2[0], 0]);
+    const p3 = add3(p1, add3(scale3(normalize3(p1_to_p2), Math.cos(angle1)*length_p1_to_p3), scale3(perp, Math.sin(angle1)*length_p1_to_p3)));
+    return [ [p3, p1], [p2, p3] ];
   }
 
   // Helper function to apply styles consistently
