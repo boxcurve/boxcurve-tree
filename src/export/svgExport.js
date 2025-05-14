@@ -1,3 +1,6 @@
+function mapValue(val, istart, istop, ostart, ostop) {
+  return ostart + (ostop - ostart) * ((val - istart) / (istop - istart));
+}
 // 3D Vector/Matrix Math Utilities (at top of file, outside class)
 function vec3(x, y, z) { return [x, y, z]; }
 function add3(a, b) { return [a[0]+b[0], a[1]+b[1], a[2]+b[2]]; }
