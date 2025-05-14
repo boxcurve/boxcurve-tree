@@ -5,6 +5,15 @@ window.initializeThreeSketch = function() {
   const canvases = document.querySelectorAll('canvas');
   canvases.forEach(canvas => canvas.remove());
 
+  // Remove any previous Three.js root
+  const oldRoot = document.getElementById('three-root');
+  if (oldRoot) oldRoot.remove();
+
+  // Create a new root div
+  const rootDiv = document.createElement('div');
+  rootDiv.id = 'three-root';
+  document.body.appendChild(rootDiv);
+
   // Create a renderer
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setSize(window.innerWidth, window.innerHeight);
@@ -16,7 +25,7 @@ window.initializeThreeSketch = function() {
   renderer.domElement.style.height = '100%';
   renderer.domElement.style.zIndex = '-1';
   renderer.domElement.style.pointerEvents = 'none';
-  document.body.appendChild(renderer.domElement);
+  rootDiv.appendChild(renderer.domElement);
 
   // Create a scene
   const scene = new THREE.Scene();
@@ -37,20 +46,32 @@ window.initializeThreeSketch = function() {
   scene.add(light);
 
   // Animation loop
+  let animationFrameId;
   function animate() {
-    requestAnimationFrame(animate);
+    animationFrameId = requestAnimationFrame(animate);
     cube.rotation.x += 0.01;
     cube.rotation.y += 0.01;
     renderer.render(scene, camera);
   }
   animate();
 
+  // Store the animation frame ID for cleanup
+  window.__threeAnimationFrameId = animationFrameId;
+  
+  // Store references for cleanup
+  window.__threeRenderer = renderer;
+  window.__threeScene = scene;
+
   // Handle window resize
-  window.addEventListener('resize', () => {
+  const resizeHandler = () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
-  });
+  };
+  window.addEventListener('resize', resizeHandler);
+  
+  // Store the resize handler for cleanup
+  window.__threeResizeHandler = resizeHandler;
 
   console.log('Three.js sketch initialized');
 }; 
