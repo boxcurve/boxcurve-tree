@@ -10,7 +10,15 @@ function normalize3(a) { let l=length3(a); return l===0?a:scale3(a,1/l); }
 function rotateX(v, angle) { let c = Math.cos(angle), s = Math.sin(angle); return [v[0], v[1]*c-v[2]*s, v[1]*s+v[2]*c]; }
 function rotateY(v, angle) { let c = Math.cos(angle), s = Math.sin(angle); return [v[0]*c+v[2]*s, v[1], -v[0]*s+v[2]*c]; }
 function rotateZ(v, angle) { let c = Math.cos(angle), s = Math.sin(angle); return [v[0]*c-v[1]*s, v[0]*s+v[1]*c, v[2]]; }
-function project3Dto2D(v, width, height, fov=60, cameraZ=500) { let fovRad = fov * Math.PI / 180; let scale = (height/2) / Math.tan(fovRad/2); let z = v[2] + cameraZ; if (z === 0) z = 0.0001; return [ width/2 + v[0]*scale/z, height/2 - v[1]*scale/z ]; }
+function project3Dto2D(v, width, height, fov=60, cameraZ=null) {
+  // Match p5.js WEBGL default cameraZ
+  let fovRad = fov * Math.PI / 180;
+  if (cameraZ === null) cameraZ = (height/2) / Math.tan(fovRad/2);
+  let scale = (height/2) / Math.tan(fovRad/2);
+  let z = v[2] + cameraZ;
+  if (z === 0) z = 0.0001;
+  return [ width/2 + v[0]*scale/z, height/2 - v[1]*scale/z ];
+}
 
 import { rgbToHex } from '../utils/helpers.js';
 
@@ -170,34 +178,58 @@ class SVGExporter {
     if (depth >= maxDepth) return;
     const p1 = coordSet[0];
     const p2 = coordSet[1];
-    // Calculate the other two points of the square in 3D
-    const p1_to_p2 = sub3(p1, p2);
-    const p1_to_p4 = [-p1_to_p2[1], p1_to_p2[0], 0];
-    const p3 = add3(p2, p1_to_p4);
-    const p4 = add3(p1, p1_to_p4);
-    // Transform and project all points
-    const points3D = [p1, p2, p3, p4];
-    const points2D = points3D.map(pt => {
+    // Calculate the direction and perpendicular vectors in 3D
+    const dir = normalize3(sub3(p2, p1));
+    const size = length3(sub3(p2, p1));
+    // Perpendicular in XY plane (for 2D, but for 3D, use Z axis as up)
+    const up = [0, 0, 1];
+    let perp = cross3(dir, up);
+    if (length3(perp) === 0) perp = [1, 0, 0]; // fallback if dir is Z axis
+    perp = normalize3(perp);
+    // Four corners of the square in 3D
+    const p3 = add3(p2, scale3(perp, size));
+    const p4 = add3(p1, scale3(perp, size));
+    // Transform all points
+    const points3D = [p1, p2, p3, p4].map(pt => {
       let v = pt;
       v = add3(v, [xPos, yPos, zPos]);
       v = scale3(v, zoomFactor);
       v = rotateX(v, rotX);
       v = rotateY(v, rotY);
       v = rotateZ(v, rotZ);
-      return project3Dto2D(v, width, height);
+      return v;
     });
+    // Project to 2D
+    const points2D = points3D.map(pt => project3Dto2D(pt, width, height));
     // Draw SVG path for the square
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     path.setAttribute('d', `M ${points2D[0][0]},${points2D[0][1]} L ${points2D[1][0]},${points2D[1][1]} L ${points2D[2][0]},${points2D[2][1]} L ${points2D[3][0]},${points2D[3][1]} Z`);
     const style = this.getStyleSVG(depth, 0);
     this.applyStyles(path, style, 1.0);
     parentGroup.appendChild(path);
+    // (Optional) Debug: draw circles at corners
+    /*
+    for (const pt of points2D) {
+      const circ = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      circ.setAttribute('cx', pt[0]);
+      circ.setAttribute('cy', pt[1]);
+      circ.setAttribute('r', 2);
+      circ.setAttribute('fill', '#00f');
+      parentGroup.appendChild(circ);
+    }
+    */
     // Recursively draw branches
-    const size = length3(sub3(p1, p2));
     const nextSize = size * window.config.scaleFactor;
-    const triangleCoordSets = this.calculateTrianglePoints3D(points3D[2], points3D[3], depth, window.config.branchAngle, false, nextSize);
+    // Calculate next branch bases in 3D
+    const triangleCoordSets = this.calculateTrianglePoints3D(p3, p4, depth, window.config.branchAngle, false, nextSize);
     for (let nextCoordSet of triangleCoordSets) {
-      this.generateTree3DRecursiveSVG(parentGroup, nextCoordSet, depth + 1, maxDepth, width, height, xPos, yPos, zPos, rotX, rotY, rotZ, zoomFactor);
+      // nextCoordSet: [newP1, newP2] in 3D, must be spaced by nextSize along the new direction
+      const newDir = normalize3(sub3(nextCoordSet[1], nextCoordSet[0]));
+      const newPerp = normalize3(cross3(newDir, up));
+      const newP1 = nextCoordSet[0];
+      const newP2 = nextCoordSet[1];
+      // The new square will be constructed from newP1, newP2, and their perp
+      this.generateTree3DRecursiveSVG(parentGroup, [newP1, newP2], depth + 1, maxDepth, width, height, xPos, yPos, zPos, rotX, rotY, rotZ, zoomFactor);
     }
   }
 
