@@ -33,15 +33,17 @@ class SVGExporter {
     const exportButton = document.getElementById('exportSVG');
     const exportStatus = document.getElementById('exportStatus');
     const exportQuality = document.getElementById('exportQuality');
+    const exportFormat = document.getElementById('exportFormat');
 
     console.log('Export button:', exportButton);
     console.log('Export status:', exportStatus);
     console.log('Export quality:', exportQuality);
+    console.log('Export format:', exportFormat);
 
     if (exportButton) {
       exportButton.addEventListener('click', () => {
         console.log('Export button clicked');
-        if (exportStatus) exportStatus.textContent = 'Generating SVG...';
+        if (exportStatus) exportStatus.textContent = 'Exporting...';
         
         // Verify config is available
         if (!window.config) {
@@ -51,27 +53,51 @@ class SVGExporter {
         }
 
         const quality = exportQuality ? exportQuality.value : 'standard';
+        const format = exportFormat ? exportFormat.value : 'svg';
         console.log('Export quality:', quality);
+        console.log('Export format:', format);
         
-        this.exportTreeAsSVG(quality)
-          .then(() => {
-            console.log('SVG export completed successfully');
-            if (exportStatus) {
-              exportStatus.textContent = 'SVG exported successfully!';
-              setTimeout(() => {
-                exportStatus.textContent = '';
-              }, 3000);
-            }
-          })
-          .catch(error => {
-            console.error('Error exporting SVG:', error);
-            if (exportStatus) {
-              exportStatus.textContent = 'Error exporting SVG: ' + error.message;
-              setTimeout(() => {
-                exportStatus.textContent = '';
-              }, 3000);
-            }
-          });
+        if (format === 'svg') {
+          this.exportTreeAsSVG(quality)
+            .then(() => {
+              console.log('SVG export completed successfully');
+              if (exportStatus) {
+                exportStatus.textContent = 'SVG exported successfully!';
+                setTimeout(() => {
+                  exportStatus.textContent = '';
+                }, 3000);
+              }
+            })
+            .catch(error => {
+              console.error('Error exporting SVG:', error);
+              if (exportStatus) {
+                exportStatus.textContent = 'Error exporting SVG: ' + error.message;
+                setTimeout(() => {
+                  exportStatus.textContent = '';
+                }, 3000);
+              }
+            });
+        } else if (format === 'png') {
+          this.exportTreeAsPNG(quality)
+            .then(() => {
+              console.log('PNG export completed successfully');
+              if (exportStatus) {
+                exportStatus.textContent = 'PNG exported successfully!';
+                setTimeout(() => {
+                  exportStatus.textContent = '';
+                }, 3000);
+              }
+            })
+            .catch(error => {
+              console.error('Error exporting PNG:', error);
+              if (exportStatus) {
+                exportStatus.textContent = 'Error exporting PNG: ' + error.message;
+                setTimeout(() => {
+                  exportStatus.textContent = '';
+                }, 3000);
+              }
+            });
+        }
       });
       console.log('Export button event listener added');
     } else {
@@ -79,12 +105,100 @@ class SVGExporter {
     }
   }
 
+  // Map quality string to width/height
+  getResolution(quality) {
+    switch (quality) {
+      // Favicon & Browser Icons
+      case 'favicon-16': return { width: 16, height: 16 };
+      case 'favicon-32': return { width: 32, height: 32 };
+      case 'favicon-48': return { width: 48, height: 48 };
+      // UI Icons & Interface Elements
+      case 'ui-16': return { width: 16, height: 16 };
+      case 'ui-24': return { width: 24, height: 24 };
+      case 'ui-32': return { width: 32, height: 32 };
+      case 'ui-48': return { width: 48, height: 48 };
+      case 'ui-64': return { width: 64, height: 64 };
+      // Responsive Assets (Retina & Hi-DPI)
+      case 'retina-1x': return { width: 100, height: 100 };
+      case 'retina-2x': return { width: 200, height: 200 };
+      case 'retina-3x': return { width: 300, height: 300 };
+      // Hero/Banner & Full-Bleed Headers
+      case 'hero-1920x1080': return { width: 1920, height: 1080 };
+      case 'hero-1600x600': return { width: 1600, height: 600 };
+      case 'hero-2048x512': return { width: 2048, height: 512 };
+      case 'hero-2560x1440': return { width: 2560, height: 1440 };
+      // Web Thumbnails & Previews
+      case 'thumb-150': return { width: 150, height: 150 };
+      case 'thumb-300x200': return { width: 300, height: 200 };
+      case 'thumb-320x180': return { width: 320, height: 180 };
+      case 'thumb-400x225': return { width: 400, height: 225 };
+      // Social-Media & Open-Graph
+      case 'og-1200x630': return { width: 1200, height: 630 };
+      case 'og-1024x512': return { width: 1024, height: 512 };
+      case 'og-1080x1080': return { width: 1080, height: 1080 };
+      case 'og-1080x1350': return { width: 1080, height: 1350 };
+      case 'og-1080x566': return { width: 1080, height: 566 };
+      case 'og-1128x191': return { width: 1128, height: 191 };
+      case 'og-820x312': return { width: 820, height: 312 };
+      case 'og-1500x500': return { width: 1500, height: 500 };
+      // Digital Advertising Banners
+      case 'ad-300x250': return { width: 300, height: 250 };
+      case 'ad-728x90': return { width: 728, height: 90 };
+      case 'ad-970x250': return { width: 970, height: 250 };
+      case 'ad-160x600': return { width: 160, height: 600 };
+      case 'ad-320x50': return { width: 320, height: 50 };
+      case 'ad-300x50': return { width: 300, height: 50 };
+      // Video Production Stills & Thumbnails
+      case 'video-1280x720': return { width: 1280, height: 720 };
+      case 'video-1920x1080': return { width: 1920, height: 1080 };
+      case 'video-3840x2160': return { width: 3840, height: 2160 };
+      // Presentation & Slide Decks
+      case 'slide-1920x1080': return { width: 1920, height: 1080 };
+      case 'slide-1280x720': return { width: 1280, height: 720 };
+      case 'slide-1024x768': return { width: 1024, height: 768 };
+      // Print & Storyboard Panels (300 DPI)
+      case 'print-8.5x11': return { width: 2550, height: 3300 };
+      case 'print-11x17': return { width: 3300, height: 5100 };
+      case 'print-24x36': return { width: 7200, height: 10800 };
+      // 3D & VR Panoramas
+      case 'vr-4096x2048': return { width: 4096, height: 2048 };
+      case 'vr-8192x4096': return { width: 8192, height: 4096 };
+      // Animation & Motion-Graphics Overlays
+      case 'overlay-1920x1080': return { width: 1920, height: 1080 };
+      case 'overlay-3840x2160': return { width: 3840, height: 2160 };
+      // Legacy/General
+      case 'icon': return { width: 256, height: 256 };
+      case '720p': return { width: 1280, height: 720 };
+      case '1080p': return { width: 1920, height: 1080 };
+      case '2k': return { width: 2560, height: 1440 };
+      case '4k': return { width: 3840, height: 2160 };
+      case '8k': return { width: 7680, height: 4320 };
+      case 'high': return { width: window.innerWidth * 2, height: window.innerHeight * 2 };
+      case 'standard':
+      default:
+        return { width: window.innerWidth, height: window.innerHeight };
+    }
+  }
+
+  // Helper to calculate the largest centered square/rect for the tree
+  getCenteredTreeParams(width, height) {
+    // Use a margin (e.g. 10%) to avoid touching the edges
+    const margin = 0.1;
+    const availableWidth = width * (1 - margin * 2);
+    const availableHeight = height * (1 - margin * 2);
+    // Use the smaller dimension for a square tree, or fit to available area
+    const size = Math.min(availableWidth, availableHeight);
+    const offsetX = width / 2;
+    const offsetY = height / 2;
+    return { size, offsetX, offsetY };
+  }
+
   async exportTreeAsSVG(quality = 'standard') {
+    const { width, height } = this.getResolution(quality);
+    const { size, offsetX, offsetY } = this.getCenteredTreeParams(width, height);
     console.log('Starting SVG export with quality:', quality);
     try {
       const scale = quality === 'high' ? 2 : 1;
-      const width = window.innerWidth * scale;
-      const height = window.innerHeight * scale;
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       svg.setAttribute('width', width);
       svg.setAttribute('height', height);
@@ -127,15 +241,14 @@ class SVGExporter {
       console.log('Gradient definitions added');
       
       // --- 3D transform parameters from config ---
-      const xPos = this.mapValue(window.config.xPosition, 0, 100, 0, 0); // handled in 3D
-      const yPos = this.mapValue(window.config.yPosition, 0, 100, 0, 0);
+      const xPos = 0; // Centered
+      const yPos = 0; // Centered
       const zPos = window.config.zPosition || 0;
       const zoomFactor = window.config.zoomFactor || 1.0;
       const rotX = (window.config.rotationX || 0) * Math.PI/180;
       const rotY = (window.config.rotationY || 0) * Math.PI/180;
       const rotZ = (window.config.rotationZ || 0) * Math.PI/180;
       // --- Tree root points (in 3D) ---
-      const size = window.config.startingSize * scale;
       const p1 = vec3(-size/2, -size/2, 0);
       const p2 = vec3(size/2, -size/2, 0);
       // --- SVG group for tree ---
@@ -143,7 +256,7 @@ class SVGExporter {
       // --- Recursive tree drawing ---
       const currentDepth = window.currentDepth || (window.config && window.config.currentDepth) 
         || (window.config && window.config.startDepth) || 3;
-      this.generateTree3DRecursiveSVG(treeGroup, [p1, p2], 0, currentDepth, width, height, xPos, yPos, zPos, rotX, rotY, rotZ, zoomFactor);
+      this.generateTree3DRecursiveSVG(treeGroup, [p1, p2], 0, currentDepth, width, height, offsetX, offsetY, zPos, rotX, rotY, rotZ, zoomFactor);
       svg.appendChild(treeGroup);
       
       // Convert SVG to string
@@ -166,6 +279,105 @@ class SVGExporter {
       console.error('Error in SVG export:', error);
       throw new Error(`SVG export failed: ${error.message}`);
     }
+  }
+
+  async exportTreeAsPNG(quality = 'standard') {
+    const { width, height } = this.getResolution(quality);
+    const { size, offsetX, offsetY } = this.getCenteredTreeParams(width, height);
+    // Generate SVG string at the desired resolution and centering
+    const svgString = await this.generateSVGString(width, height, size, offsetX, offsetY);
+    // Create a canvas and draw the SVG onto it
+    const img = new window.Image();
+    const svgBlob = new Blob([svgString], { type: 'image/svg+xml' });
+    const url = URL.createObjectURL(svgBlob);
+    return new Promise((resolve, reject) => {
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+        URL.revokeObjectURL(url);
+        // Download PNG
+        canvas.toBlob(blob => {
+          const link = document.createElement('a');
+          link.href = URL.createObjectURL(blob);
+          link.download = 'boxcurve-tree.png';
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          resolve();
+        }, 'image/png');
+      };
+      img.onerror = reject;
+      img.src = url;
+    });
+  }
+
+  // Helper to generate SVG string at a given resolution and centering
+  async generateSVGString(width, height, size = null, offsetX = null, offsetY = null) {
+    // ... existing code ...
+    // --- BEGIN COPY from exportTreeAsSVG ---
+    if (!size || !offsetX || !offsetY) {
+      const params = this.getCenteredTreeParams(width, height);
+      size = params.size;
+      offsetX = params.offsetX;
+      offsetY = params.offsetY;
+    }
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('width', width);
+    svg.setAttribute('height', height);
+    svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    // Add metadata
+    const metadata = document.createElementNS('http://www.w3.org/2000/svg', 'metadata');
+    metadata.textContent = JSON.stringify({
+      title: 'Boxcurve Tree',
+      creator: 'Boxcurve Tree Generator',
+      date: new Date().toISOString(),
+      config: window.config
+    });
+    svg.appendChild(metadata);
+    // Create definitions for gradients
+    const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+    const gradient = document.createElementNS('http://www.w3.org/2000/svg', 'linearGradient');
+    gradient.id = 'treeGradient';
+    gradient.setAttribute('gradientTransform', 'rotate(90)');
+    const stops = [
+      { offset: '0%', color: rgbToHex(window.config.baseColor) },
+      { offset: '100%', color: rgbToHex(window.config.brandColor) }
+    ];
+    stops.forEach(stop => {
+      const stopElement = document.createElementNS('http://www.w3.org/2000/svg', 'stop');
+      stopElement.setAttribute('offset', stop.offset);
+      stopElement.setAttribute('stop-color', stop.color);
+      gradient.appendChild(stopElement);
+    });
+    defs.appendChild(gradient);
+    svg.appendChild(defs);
+    // --- 3D transform parameters from config ---
+    // Center the tree in the export
+    const xPos = 0; // Centered
+    const yPos = 0; // Centered
+    const zPos = window.config.zPosition || 0;
+    const zoomFactor = window.config.zoomFactor || 1.0;
+    const rotX = (window.config.rotationX || 0) * Math.PI/180;
+    const rotY = (window.config.rotationY || 0) * Math.PI/180;
+    const rotZ = (window.config.rotationZ || 0) * Math.PI/180;
+    // --- Tree root points (in 3D) ---
+    const p1 = vec3(-size/2, -size/2, 0);
+    const p2 = vec3(size/2, -size/2, 0);
+    // --- SVG group for tree ---
+    const treeGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    // --- Recursive tree drawing ---
+    const currentDepth = window.currentDepth || (window.config && window.config.currentDepth) 
+      || (window.config && window.config.startDepth) || 3;
+    this.generateTree3DRecursiveSVG(treeGroup, [p1, p2], 0, currentDepth, width, height, offsetX, offsetY, zPos, rotX, rotY, rotZ, zoomFactor);
+    svg.appendChild(treeGroup);
+    // Convert SVG to string
+    const serializer = new XMLSerializer();
+    return serializer.serializeToString(svg);
+    // --- END COPY ---
   }
 
   // Helper function to map values (like p5's map function)
