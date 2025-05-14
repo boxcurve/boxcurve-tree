@@ -180,6 +180,9 @@ window.initializeR3fSketch = function() {
   rootDiv.id = 'r3f-root';
   document.body.appendChild(rootDiv);
   // Mount the R3F scene
-  createRoot(rootDiv).render(<R3FScene />);
+  const root = createRoot(rootDiv);
+  root.render(<R3FScene />);
+  // Store the root instance for proper cleanup
+  window.__r3fInstance = root;
   console.log('R3F (React Three Fiber) tree sketch initialized');
 }; 
