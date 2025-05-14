@@ -113,19 +113,27 @@ class SVGExporter {
       // Create main group for the tree with current transformations
       const mainGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
       
-      // Apply center position transformation (exactly like in q5 sketch)
+      // Use more precise transformation matching the p5/q5 sketch
+      // First center the tree in the SVG
       mainGroup.setAttribute('transform', `translate(${width/2} ${height/2})`);
       
-      // Apply position offsets based on config (matching q5Sketch.js)
+      // Apply position offsets based on config 
       const xPos = this.mapValue(window.config.xPosition, 0, 100, -width/2, width/2);
       const yPos = this.mapValue(window.config.yPosition, 0, 100, -height/2, height/2);
       
-      // Apply 3D transformations in the correct order
-      const transformStr = `${mainGroup.getAttribute('transform')} 
-                       translate(${xPos} ${yPos}) 
-                       rotateX(${window.config.rotationX}) 
-                       rotateY(${window.config.rotationY}) 
-                       rotate(${window.config.rotationZ})`;
+      // Apply zoom factor if available
+      const zoomFactor = window.config.zoomFactor || 1.0;
+      
+      // Apply 3D transformations in the EXACT same order as in the p5/q5 sketch
+      // This is critical for matching the on-screen view
+      const transformStr = `
+        translate(${xPos}, ${yPos})
+        scale(${zoomFactor})
+        rotateX(${window.config.rotationX}deg)
+        rotateY(${window.config.rotationY}deg)
+        rotate(${window.config.rotationZ}deg)
+      `;
+      
       mainGroup.setAttribute('transform', transformStr);
       console.log('Applied transformations:', transformStr);
       
@@ -138,27 +146,6 @@ class SVGExporter {
       console.log('Generating tree structure with size:', window.config.startingSize * scale);
       const treeGroup = this.generateTree3DSVG(0, 0, window.config.startingSize * scale);
       mainGroup.appendChild(treeGroup);
-      
-      // Add a debug square to ensure something is visible
-      const debugSquare = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-      debugSquare.setAttribute('x', -100);
-      debugSquare.setAttribute('y', -100);
-      debugSquare.setAttribute('width', 200);
-      debugSquare.setAttribute('height', 200);
-      debugSquare.setAttribute('fill', 'none');
-      debugSquare.setAttribute('stroke', rgbToHex(window.config.brandColor));
-      debugSquare.setAttribute('stroke-width', '2');
-      treeGroup.appendChild(debugSquare);
-      
-      // Add current config parameters as text for debugging
-      const debugText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-      debugText.setAttribute('x', -90);
-      debugText.setAttribute('y', 150);
-      debugText.setAttribute('fill', rgbToHex(window.config.brandColor));
-      debugText.setAttribute('font-family', 'Arial');
-      debugText.setAttribute('font-size', '12');
-      debugText.textContent = `Depth: ${currentDepth}, Size: ${window.config.startingSize}`;
-      treeGroup.appendChild(debugText);
       
       svg.appendChild(mainGroup);
       
@@ -212,22 +199,30 @@ class SVGExporter {
       const halfSize = trunkSize / 2;
       const trunkGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
       
-      // Points for the trunk square
-      const trunkP1 = [-halfSize, -halfSize]; // Top-left
-      const trunkP2 = [halfSize, -halfSize];  // Top-right
-      const trunkP3 = [halfSize, halfSize];   // Bottom-right
-      const trunkP4 = [-halfSize, halfSize];  // Bottom-left
+      // Create a clean, simple trunk with proper dimensions
+      // Just use a single rectangle for the trunk with the correct proportions
+      const trunk = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      trunk.setAttribute('x', -halfSize);
+      trunk.setAttribute('y', -halfSize);
+      trunk.setAttribute('width', size);
+      trunk.setAttribute('height', size * 3); // Make the trunk taller with proper ratio
       
-      // Create the trunk square
-      const trunkSquare = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      const trunkPath = `M ${trunkP1[0]} ${trunkP1[1]} L ${trunkP2[0]} ${trunkP2[1]} L ${trunkP3[0]} ${trunkP3[1]} L ${trunkP4[0]} ${trunkP4[1]} Z`;
-      trunkSquare.setAttribute('d', trunkPath);
-      
-      // Apply trunk styles - use baseColor for trunk
+      // Get the trunk style
       const trunkStyle = this.getStyleSVG(0, 0);
-      this.applyStyles(trunkSquare, trunkStyle, 1.0);
+      if (trunkStyle.fill) {
+        trunk.setAttribute('fill', rgbToHex(trunkStyle.fill));
+      } else {
+        trunk.setAttribute('fill', 'none');
+      }
       
-      trunkGroup.appendChild(trunkSquare);
+      if (trunkStyle.outline) {
+        trunk.setAttribute('stroke', rgbToHex(trunkStyle.outline));
+        trunk.setAttribute('stroke-width', window.config.strokeWeight);
+      } else {
+        trunk.setAttribute('stroke', 'none');
+      }
+      
+      trunkGroup.appendChild(trunk);
       group.appendChild(trunkGroup);
       
       // Now generate the branches starting from the top edge of the trunk
@@ -288,12 +283,13 @@ class SVGExporter {
       actualDepth = window.config.pixelDepth * (1.0 - (depth / window.config.maxDepth) * 0.5);
     }
     
-    // Calculate back z-coordinate
-    const backZ = -actualDepth;
+    // Scale depth based on size for consistent appearance
+    const size = Math.sqrt(Math.pow(p2[0] - p1[0], 2) + Math.pow(p2[1] - p1[1], 2));
+    const scaledDepth = actualDepth * (size / 100); // Scale based on size
     
     // Calculate lighting effect if enabled
     let shadeFactor = 1.0;
-    let sideShadeFactor = 0.8; // Make sides slightly darker
+    let sideShadeFactor = 0.85; // Make sides slightly darker
     let topShadeFactor = 0.9;  // Top slightly darker
     let backShadeFactor = 0.7; // Back face darker
     
@@ -337,54 +333,52 @@ class SVGExporter {
       // Apply styles to front face
       this.applyStyles(frontFace, style, shadeFactor);
       cubeGroup.appendChild(frontFace);
+    }
+    
+    // Apply correct visual 3D effect
+    if (actualDepth > 0) {
+      // Use offset for 3D depth effect - simulating perspective
+      const depthOffset = scaledDepth * 0.5; // Half of the actual depth
       
-      // Back face only if we have depth
-      if (actualDepth > 0) {
+      // Left face - correct coordinates for proper 3D appearance
+      const leftFace = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      const leftPath = `M ${p1[0]} ${p1[1]} L ${p4[0]} ${p4[1]} L ${p4[0] + depthOffset} ${p4[1] + scaledDepth} L ${p1[0] + depthOffset} ${p1[1] + scaledDepth} Z`;
+      leftFace.setAttribute('d', leftPath);
+      this.applyStyles(leftFace, style, sideShadeFactor);
+      cubeGroup.appendChild(leftFace);
+      
+      // Right face - correct coordinates for proper 3D appearance
+      const rightFace = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      const rightPath = `M ${p2[0]} ${p2[1]} L ${p3[0]} ${p3[1]} L ${p3[0] + depthOffset} ${p3[1] + scaledDepth} L ${p2[0] + depthOffset} ${p2[1] + scaledDepth} Z`;
+      rightFace.setAttribute('d', rightPath);
+      this.applyStyles(rightFace, style, sideShadeFactor);
+      cubeGroup.appendChild(rightFace);
+      
+      // Top face - correct coordinates for proper 3D appearance
+      const topFace = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      const topPath = `M ${p1[0]} ${p1[1]} L ${p2[0]} ${p2[1]} L ${p2[0] + depthOffset} ${p2[1] + scaledDepth} L ${p1[0] + depthOffset} ${p1[1] + scaledDepth} Z`;
+      topFace.setAttribute('d', topPath);
+      this.applyStyles(topFace, style, topShadeFactor);
+      cubeGroup.appendChild(topFace);
+      
+      // Bottom face - correct coordinates for proper 3D appearance
+      const bottomFace = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      const bottomPath = `M ${p4[0]} ${p4[1]} L ${p3[0]} ${p3[1]} L ${p3[0] + depthOffset} ${p3[1] + scaledDepth} L ${p4[0] + depthOffset} ${p4[1] + scaledDepth} Z`;
+      bottomFace.setAttribute('d', bottomPath);
+      this.applyStyles(bottomFace, style, sideShadeFactor);
+      cubeGroup.appendChild(bottomFace);
+      
+      // Only draw back face if not using sidewalls style
+      if (style.fillType !== 'sidewalls') {
+        // Back face - correct coordinates for proper 3D appearance
         const backFace = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-        // Create offset points for back face to simulate 3D perspective
-        const backP1 = [p1[0], p1[1] + actualDepth];
-        const backP2 = [p2[0], p2[1] + actualDepth];
-        const backP3 = [p3[0], p3[1] + actualDepth];
-        const backP4 = [p4[0], p4[1] + actualDepth];
-        
-        const backPath = `M ${backP1[0]} ${backP1[1]} L ${backP2[0]} ${backP2[1]} L ${backP3[0]} ${backP3[1]} L ${backP4[0]} ${backP4[1]} Z`;
+        const backPath = `M ${p1[0] + depthOffset} ${p1[1] + scaledDepth} L ${p2[0] + depthOffset} ${p2[1] + scaledDepth} L ${p3[0] + depthOffset} ${p3[1] + scaledDepth} L ${p4[0] + depthOffset} ${p4[1] + scaledDepth} Z`;
         backFace.setAttribute('d', backPath);
         
         // Back face gets darker shading
         this.applyStyles(backFace, style, backShadeFactor);
         cubeGroup.appendChild(backFace);
       }
-    }
-    
-    // Add side walls if we have depth
-    if (actualDepth > 0) {
-      // Left face
-      const leftFace = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      const leftPath = `M ${p1[0]} ${p1[1]} L ${p4[0]} ${p4[1]} L ${p4[0]} ${p4[1] + actualDepth} L ${p1[0]} ${p1[1] + actualDepth} Z`;
-      leftFace.setAttribute('d', leftPath);
-      this.applyStyles(leftFace, style, sideShadeFactor);
-      cubeGroup.appendChild(leftFace);
-      
-      // Right face
-      const rightFace = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      const rightPath = `M ${p2[0]} ${p2[1]} L ${p3[0]} ${p3[1]} L ${p3[0]} ${p3[1] + actualDepth} L ${p2[0]} ${p2[1] + actualDepth} Z`;
-      rightFace.setAttribute('d', rightPath);
-      this.applyStyles(rightFace, style, sideShadeFactor);
-      cubeGroup.appendChild(rightFace);
-      
-      // Top face
-      const topFace = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      const topPath = `M ${p1[0]} ${p1[1]} L ${p2[0]} ${p2[1]} L ${p2[0]} ${p2[1] + actualDepth} L ${p1[0]} ${p1[1] + actualDepth} Z`;
-      topFace.setAttribute('d', topPath);
-      this.applyStyles(topFace, style, topShadeFactor);
-      cubeGroup.appendChild(topFace);
-      
-      // Bottom face
-      const bottomFace = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      const bottomPath = `M ${p4[0]} ${p4[1]} L ${p3[0]} ${p3[1]} L ${p3[0]} ${p3[1] + actualDepth} L ${p4[0]} ${p4[1] + actualDepth} Z`;
-      bottomFace.setAttribute('d', bottomPath);
-      this.applyStyles(bottomFace, style, sideShadeFactor);
-      cubeGroup.appendChild(bottomFace);
     }
     
     parentGroup.appendChild(cubeGroup);
