@@ -41,11 +41,7 @@ class SVGExporter {
     console.log('Export format:', exportFormat);
 
     if (exportButton) {
-      exportButton.addEventListener('click', () => {
-        console.log('Export button clicked');
-        if (exportStatus) exportStatus.textContent = 'Exporting...';
-        
-        // Verify config is available
+      exportButton.addEventListener('click', async () => {
         if (!window.config) {
           console.error('Config not found');
           if (exportStatus) exportStatus.textContent = 'Error: Configuration not found';
@@ -54,52 +50,35 @@ class SVGExporter {
 
         const quality = exportQuality ? exportQuality.value : 'standard';
         const format = exportFormat ? exportFormat.value : 'svg';
-        console.log('Export quality:', quality);
-        console.log('Export format:', format);
         
-        if (format === 'svg') {
-          this.exportTreeAsSVG(quality)
-            .then(() => {
-              console.log('SVG export completed successfully');
-              if (exportStatus) {
-                exportStatus.textContent = 'SVG exported successfully!';
-                setTimeout(() => {
-                  exportStatus.textContent = '';
-                }, 3000);
-              }
-            })
-            .catch(error => {
-              console.error('Error exporting SVG:', error);
-              if (exportStatus) {
-                exportStatus.textContent = 'Error exporting SVG: ' + error.message;
-                setTimeout(() => {
-                  exportStatus.textContent = '';
-                }, 3000);
-              }
-            });
-        } else if (format === 'png') {
-          this.exportTreeAsPNG(quality)
-            .then(() => {
-              console.log('PNG export completed successfully');
-              if (exportStatus) {
-                exportStatus.textContent = 'PNG exported successfully!';
-                setTimeout(() => {
-                  exportStatus.textContent = '';
-                }, 3000);
-              }
-            })
-            .catch(error => {
-              console.error('Error exporting PNG:', error);
-              if (exportStatus) {
-                exportStatus.textContent = 'Error exporting PNG: ' + error.message;
-                setTimeout(() => {
-                  exportStatus.textContent = '';
-                }, 3000);
-              }
-            });
+        if (exportStatus) exportStatus.textContent = `Initializing export: ${format.toUpperCase()}...`;
+        console.log(`Exporting as ${format.toUpperCase()} with quality: ${quality}`);
+
+        try {
+          if (format === 'svg') {
+            await this.exportTreeAsSVG(quality);
+            if (exportStatus) {
+              exportStatus.textContent = 'SVG exported successfully!';
+            }
+          } else if (format === 'png') {
+            await this.exportTreeAsPNG(quality);
+          }
+        } catch (error) {
+          console.error(`Error exporting ${format.toUpperCase()}:`, error);
+          if (exportStatus) {
+            exportStatus.textContent = `Error exporting ${format.toUpperCase()}: ${error.message}`;
+          }
+        } finally {
+          if (format === 'svg') {
+             setTimeout(() => {
+                if (exportStatus && (exportStatus.textContent.includes('SVG exported successfully!') || exportStatus.textContent.includes('Error exporting SVG'))) {
+                    exportStatus.textContent = '';
+                }
+            }, 3000);
+          }
         }
       });
-      console.log('Export button event listener added');
+      console.log('Export button event listener added/updated.');
     } else {
       console.error('Export button not found in DOM');
     }
@@ -282,36 +261,87 @@ class SVGExporter {
   }
 
   async exportTreeAsPNG(quality = 'standard') {
-    const { width, height } = this.getResolution(quality);
-    const { size, offsetX, offsetY } = this.getCenteredTreeParams(width, height);
-    // Generate SVG string at the desired resolution and centering
-    const svgString = await this.generateSVGString(width, height, size, offsetX, offsetY);
-    // Create a canvas and draw the SVG onto it
-    const img = new window.Image();
-    const svgBlob = new Blob([svgString], { type: 'image/svg+xml' });
-    const url = URL.createObjectURL(svgBlob);
-    return new Promise((resolve, reject) => {
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, width, height);
-        URL.revokeObjectURL(url);
-        // Download PNG
-        canvas.toBlob(blob => {
+    const { width: exportWidth, height: exportHeight } = this.getResolution(quality);
+    const exportStatus = document.getElementById('exportStatus');
+
+    try {
+      if (!exportStatus) {
+        console.warn('exportStatus element not found in DOM for PNG export status updates.');
+      }
+      
+      const setStatus = (msg) => {
+        console.log(msg);
+        if (exportStatus) exportStatus.textContent = msg;
+      };
+
+      setStatus('Initializing PNG export...');
+
+      let sourceCanvas = null;
+      const activeEngine = window.config.renderEngine;
+      setStatus(`Engine: ${activeEngine}. Preparing capture...`);
+
+      let captureFunction;
+      if (window.sketchInstances && window.sketchInstances[activeEngine] && typeof window.sketchInstances[activeEngine].captureFrame === 'function') {
+        captureFunction = window.sketchInstances[activeEngine].captureFrame;
+      } else {
+        // Fallback for engines not yet providing sketchInstances, or for testing
+        // This part will be removed once all sketches implement captureFrame
+        console.warn(`Capture function for engine '${activeEngine}' not found via window.sketchInstances. Attempting direct window call if available.`);
+        if (activeEngine === 'p5' && typeof window.captureP5Frame === 'function') captureFunction = window.captureP5Frame;
+        else if (activeEngine === 'r3f' && typeof window.captureR3FFrame === 'function') captureFunction = window.captureR3FFrame;
+        else if (activeEngine === 'three' && typeof window.captureThreeFrame === 'function') captureFunction = window.captureThreeFrame;
+        else if (activeEngine === 'babylon' && typeof window.captureBabylonFrame === 'function') captureFunction = window.captureBabylonFrame;
+        else if (activeEngine === 'q5' && typeof window.captureQ5Frame === 'function') captureFunction = window.captureQ5Frame;
+        
+        if (!captureFunction) {
+            throw new Error(`No capture function available for engine '${activeEngine}'. Implement window.sketchInstances.${activeEngine}.captureFrame OR window.capture[EngineName]Frame.`);
+        }
+      }
+      
+      setStatus(`Capturing ${exportWidth}x${exportHeight} frame from ${activeEngine}...`);
+      
+      // Pass a deep copy of config to prevent accidental modification by sketches
+      const configCopy = JSON.parse(JSON.stringify(window.config));
+      
+      sourceCanvas = await captureFunction(exportWidth, exportHeight, configCopy, { transparent: true });
+
+      if (!(sourceCanvas instanceof HTMLCanvasElement)) {
+        throw new Error('Capture function did not return a valid HTMLCanvasElement.');
+      }
+      setStatus('Frame captured. Generating PNG...');
+
+      return new Promise((resolve, reject) => {
+        sourceCanvas.toBlob(blob => {
+          if (!blob) {
+            reject(new Error('Canvas toBlob returned null. This can happen if the canvas is empty, tainted, or too large.'));
+            return;
+          }
+          const filename = `boxcurve-tree-${activeEngine}-${quality}-${exportWidth}x${exportHeight}.png`;
           const link = document.createElement('a');
           link.href = URL.createObjectURL(blob);
-          link.download = 'boxcurve-tree.png';
+          link.download = filename;
           document.body.appendChild(link);
           link.click();
           document.body.removeChild(link);
+          URL.revokeObjectURL(link.href);
+          
+          setStatus('PNG exported successfully!');
+          setTimeout(() => { if (exportStatus && exportStatus.textContent.includes('PNG exported successfully!')) exportStatus.textContent = ''; }, 3000);
           resolve();
         }, 'image/png');
-      };
-      img.onerror = reject;
-      img.src = url;
-    });
+      }).catch(err => {
+          console.error('Error during PNG blob creation or download:', err);
+          setStatus(`Error: ${err.message}`);
+          throw err;
+      });
+
+    } catch (error) {
+      console.error('Error in exportTreeAsPNG:', error);
+      if (exportStatus) {
+        exportStatus.textContent = `PNG Export Error: ${error.message || 'Unknown error'}`;
+      }
+      throw error; 
+    }
   }
 
   // Helper to generate SVG string at a given resolution and centering
