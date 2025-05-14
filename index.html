@@ -68,6 +68,26 @@
         delete window.__threeScene;
       }
       
+      // Additional cleanup for R3F implementation (which now uses Three.js directly)
+      if (window.__r3fAnimationFrameId) {
+        cancelAnimationFrame(window.__r3fAnimationFrameId);
+        delete window.__r3fAnimationFrameId;
+      }
+      
+      if (window.__r3fResizeHandler) {
+        window.removeEventListener('resize', window.__r3fResizeHandler);
+        delete window.__r3fResizeHandler;
+      }
+      
+      if (window.__r3fRenderer) {
+        window.__r3fRenderer.dispose();
+        delete window.__r3fRenderer;
+      }
+      
+      if (window.__r3fScene) {
+        delete window.__r3fScene;
+      }
+      
       console.log('Cleaned up existing renderers');
     }
     
