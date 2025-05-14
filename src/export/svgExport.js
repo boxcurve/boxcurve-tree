@@ -20,7 +20,7 @@ function project3Dto2D(v, width, height, fov=60, cameraZ=null) {
   return [ width/2 + v[0]*scale/z, height/2 - v[1]*scale/z ];
 }
 
-import { rgbToHex } from '../utils/helpers.js';
+import { rgbToHex } from '../../utils/helpers.js'; // Updated path
 
 // SVG Export Module
 class SVGExporter {
