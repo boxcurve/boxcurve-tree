@@ -257,7 +257,15 @@ class ControlPanel {
       const button = document.getElementById(presetId);
       if (button) {
         button.addEventListener('click', () => {
-          Object.assign(window.config, window.presets[presetId]);
+          const preset = window.presets[presetId] || {};
+          if (window.config.renderEngine === '3js') {
+            // Exclude rotation and position for 3JS; keep other settings
+            const { rotationX, rotationY, rotationZ, xPosition, yPosition, zPosition, ...rest } = preset;
+            Object.assign(window.config, rest);
+          } else {
+            // Full preset for other engines
+            Object.assign(window.config, preset);
+          }
           this.updateControlsFromConfig();
           this.needsUpdate = true;
         });

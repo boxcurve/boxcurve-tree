@@ -1,19 +1,32 @@
 import * as THREE from 'three';
 import { lerp, constrain, map } from '../utils/helpers.js';
+import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 
 window.initializeThreeSketch = function() {
   // Override default config values for Three.js to match desired zero/orientation
   if (window.config.renderEngine === '3js') {
-    Object.assign(window.config, {
+    // Define baseline orientation and position (screenshot defaults)
+    window.threeBaseline = {
       rotationX: 0,
       rotationY: -180,
       rotationZ: -180,
-      autoRotate: false,
-      autoMove: false,
-      autoAngle: false,
       xPosition: 49,
       yPosition: 41,
       zPosition: -100
+    };
+    // Zero out config so control panel shows 0 at baseline
+    Object.assign(window.config, {
+      rotationX: 0,
+      rotationY: 0,
+      rotationZ: 0,
+      autoRotate: false,
+      autoMove: false,
+      autoAngle: false,
+      xPosition: 0,
+      yPosition: 0,
+      zPosition: 0
     });
     if (window.controlPanel) {
       window.controlPanel.updateControlsFromConfig();
@@ -149,11 +162,16 @@ window.initializeThreeSketch = function() {
     if (window.config.fillType === 'outline') {
       const geo = new THREE.BoxGeometry(size, size, d);
       const edges = new THREE.EdgesGeometry(geo);
-      const mat = new THREE.LineBasicMaterial({ color: colorHex, linewidth: window.config.strokeWeight });
-      const line = new THREE.LineSegments(edges, mat);
-      // Shift geometry so front face lies at z=0
-      line.position.set(0, 0, -d / 2);
-      cubeGroup.add(line);
+      const lsGeo = new LineSegmentsGeometry().fromEdgesGeometry(edges);
+      const mat = new LineMaterial({
+        color: colorHex,
+        linewidth: window.config.strokeWeight,
+        worldUnits: true
+      });
+      mat.resolution.set(window.innerWidth, window.innerHeight);
+      const lines = new LineSegments2(lsGeo, mat);
+      lines.position.set(0, 0, -d / 2);
+      cubeGroup.add(lines);
     } else {
       const geo = new THREE.BoxGeometry(size, size, d);
       const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.4, metalness: 0.1 });
@@ -161,8 +179,9 @@ window.initializeThreeSketch = function() {
       mesh.position.set(0, 0, -d / 2);
       cubeGroup.add(mesh);
     }
-    // Add to tree root
+    // Add to tree root and count
     treeRoot.add(cubeGroup);
+    cubesDrawn++;
     return [p3, p4];
   }
 
@@ -198,13 +217,17 @@ window.initializeThreeSketch = function() {
 
   // Build and add the tree to the scene
   function updateTree(scrollProgress) {
+    // Reset cube count each rebuild
+    cubesDrawn = 0;
     clearTree();
     treeRoot = new THREE.Group();
-    // Position root group
-    const x = map(window.config.xPosition, 0, 100, -window.innerWidth / 2, window.innerWidth / 2);
-    const y = map(window.config.yPosition, 0, 100, -window.innerHeight / 2, window.innerHeight / 2);
-    const z = window.config.zPosition;
-    treeRoot.position.set(x, y, z);
+    // Apply baseline offsets + config
+    const actualXPercent = (window.threeBaseline?.xPosition || 0) + window.config.xPosition;
+    const actualYPercent = (window.threeBaseline?.yPosition || 0) + window.config.yPosition;
+    const actualZ = (window.threeBaseline?.zPosition || 0) + window.config.zPosition;
+    const x = map(actualXPercent, 0, 100, -window.innerWidth / 2, window.innerWidth / 2);
+    const y = map(actualYPercent, 0, 100, -window.innerHeight / 2, window.innerHeight / 2);
+    treeRoot.position.set(x, y, actualZ);
     // Seed points for initial square (flip y to match p5's coordinate orientation)
     const size = window.config.startingSize;
     const p1 = [-size / 2, size / 2];
@@ -214,10 +237,12 @@ window.initializeThreeSketch = function() {
     scene.add(treeRoot);
   }
 
-  // Animation state
+  // Animation state and metrics tracking
   let lastTime = performance.now();
   let zoomFactor = 1.0;
   let targetZoom = 1.0;
+  let cubesDrawn = 0;
+  let renderTime = 0;
 
   // Animation loop
   function animate() {
@@ -287,13 +312,23 @@ window.initializeThreeSketch = function() {
 
     // Apply rotation and zoom
     if (treeRoot) {
-      treeRoot.rotation.x = THREE.MathUtils.degToRad(window.config.rotationX);
-      treeRoot.rotation.y = THREE.MathUtils.degToRad(window.config.rotationY);
-      treeRoot.rotation.z = THREE.MathUtils.degToRad(window.config.rotationZ);
+      // Baseline + config for rotations
+      const rotXDeg = (window.threeBaseline?.rotationX || 0) + window.config.rotationX;
+      const rotYDeg = (window.threeBaseline?.rotationY || 0) + window.config.rotationY;
+      const rotZDeg = (window.threeBaseline?.rotationZ || 0) + window.config.rotationZ;
+      treeRoot.rotation.x = THREE.MathUtils.degToRad(rotXDeg);
+      treeRoot.rotation.y = THREE.MathUtils.degToRad(rotYDeg);
+      treeRoot.rotation.z = THREE.MathUtils.degToRad(rotZDeg);
       treeRoot.scale.set(zoomFactor, zoomFactor, zoomFactor);
     }
 
+    // Render and measure time
+    const startRender = performance.now();
     renderer.render(scene, camera);
+    renderTime = performance.now() - startRender;
+    // Update control panel metrics for three.js
+    updateMetricsThree(scrollProgress);
+
     window.__threeAnimationFrameId = requestAnimationFrame(animate);
   }
   animate();
@@ -323,4 +358,25 @@ window.initializeThreeSketch = function() {
   });
 
   console.log('Three.js Boxcurve Tree initialized');
+
+  // Update the #metrics panel with three.js debug info
+  function updateMetricsThree(scrollProgress) {
+    const metricsElem = document.getElementById('metrics');
+    if (!metricsElem) return;
+    const currentDepth = getCurrentDepth(scrollProgress);
+    metricsElem.innerHTML = `
+      <h4>Debug Information (3JS)</h4>
+      Current Depth: ${currentDepth}/${window.config.maxDepth}<br>
+      Cubes Drawn: ${cubesDrawn}<br>
+      Render Time: ${renderTime.toFixed(2)}ms<br>
+      Zoom Factor: ${zoomFactor.toFixed(2)}x<br>
+      Scroll Progress: ${(scrollProgress * 100).toFixed(1)}%<br>
+      Growth: ${window.config.growthStart}% to ${window.config.growthEnd}%<br>
+      Branch Angle: ${Math.round(window.config.branchAngle)}° (Auto: ${window.config.autoAngle ? 'On' : 'Off'})<br>
+      Position: X:${Math.round(window.config.xPosition)}%, Y:${Math.round(window.config.yPosition)}%, Z:${Math.round(window.config.zPosition)} (Auto: ${window.config.autoMove ? 'On' : 'Off'})<br>
+      Rotation: X:${Math.round(window.config.rotationX)}°, Y:${Math.round(window.config.rotationY)}°, Z:${Math.round(window.config.rotationZ)}° (Auto: ${window.config.autoRotate ? 'On' : 'Off'})<br>
+      Pixel Depth: ${Math.round(window.config.pixelDepth)} (Auto: ${window.config.autoDepth ? 'On' : 'Off'})<br>
+      Light Angle: X:${Math.round(window.config.lightAngleX)}°, Y:${Math.round(window.config.lightAngleY)}° (Intensity: ${window.config.lightIntensity}%)
+    `;
+  }
 }; 
