@@ -331,6 +331,125 @@ class ControlPanel {
       controlPanel.appendChild(importBtn);
       controlPanel.appendChild(fileInput);
     }
+
+    // Add min/max branch angle controls grouped with Branch Angle
+    const branchAngleInput = document.getElementById('branchAngle');
+    if (branchAngleInput && !document.getElementById('branchAngleMin')) {
+      // Min
+      const minLabel = document.createElement('label');
+      minLabel.textContent = 'Min:';
+      minLabel.style.marginLeft = '8px';
+      minLabel.style.fontSize = '0.95em';
+      const minInput = document.createElement('input');
+      minInput.type = 'range';
+      minInput.id = 'branchAngleMin';
+      minInput.min = 0;
+      minInput.max = 90;
+      minInput.value = window.config.branchAngleMin;
+      minInput.className = 'control-input';
+      minInput.style.width = '80px';
+      const minNumber = document.createElement('input');
+      minNumber.type = 'number';
+      minNumber.id = 'branchAngleMinNumber';
+      minNumber.min = 0;
+      minNumber.max = 90;
+      minNumber.value = window.config.branchAngleMin;
+      minNumber.style.width = '48px';
+      minNumber.style.marginLeft = '4px';
+      const minValue = document.createElement('span');
+      minValue.id = 'branchAngleMinValue';
+      minValue.textContent = window.config.branchAngleMin + '°';
+      // Sync slider and number
+      minInput.oninput = function() {
+        window.config.branchAngleMin = parseInt(this.value);
+        minNumber.value = this.value;
+        minValue.textContent = this.value + '°';
+        if (window.config.branchAngleMax < window.config.branchAngleMin) {
+          window.config.branchAngleMax = window.config.branchAngleMin;
+          document.getElementById('branchAngleMax').value = this.value;
+          document.getElementById('branchAngleMaxNumber').value = this.value;
+          document.getElementById('branchAngleMaxValue').textContent = this.value + '°';
+        }
+        window.controlPanel.needsUpdate = true;
+      };
+      minNumber.oninput = function() {
+        let v = parseInt(this.value);
+        if (isNaN(v)) v = 0;
+        if (v < 0) v = 0;
+        if (v > 90) v = 90;
+        window.config.branchAngleMin = v;
+        minInput.value = v;
+        minValue.textContent = v + '°';
+        if (window.config.branchAngleMax < window.config.branchAngleMin) {
+          window.config.branchAngleMax = window.config.branchAngleMin;
+          document.getElementById('branchAngleMax').value = v;
+          document.getElementById('branchAngleMaxNumber').value = v;
+          document.getElementById('branchAngleMaxValue').textContent = v + '°';
+        }
+        window.controlPanel.needsUpdate = true;
+      };
+      minLabel.appendChild(minInput);
+      minLabel.appendChild(minNumber);
+      minLabel.appendChild(minValue);
+      branchAngleInput.parentNode.insertBefore(minLabel, branchAngleInput.nextSibling);
+      // Max
+      const maxLabel = document.createElement('label');
+      maxLabel.textContent = 'Max:';
+      maxLabel.style.marginLeft = '8px';
+      maxLabel.style.fontSize = '0.95em';
+      const maxInput = document.createElement('input');
+      maxInput.type = 'range';
+      maxInput.id = 'branchAngleMax';
+      maxInput.min = 0;
+      maxInput.max = 90;
+      maxInput.value = window.config.branchAngleMax;
+      maxInput.className = 'control-input';
+      maxInput.style.width = '80px';
+      const maxNumber = document.createElement('input');
+      maxNumber.type = 'number';
+      maxNumber.id = 'branchAngleMaxNumber';
+      maxNumber.min = 0;
+      maxNumber.max = 90;
+      maxNumber.value = window.config.branchAngleMax;
+      maxNumber.style.width = '48px';
+      maxNumber.style.marginLeft = '4px';
+      const maxValue = document.createElement('span');
+      maxValue.id = 'branchAngleMaxValue';
+      maxValue.textContent = window.config.branchAngleMax + '°';
+      // Sync slider and number
+      maxInput.oninput = function() {
+        window.config.branchAngleMax = parseInt(this.value);
+        maxNumber.value = this.value;
+        maxValue.textContent = this.value + '°';
+        if (window.config.branchAngleMin > window.config.branchAngleMax) {
+          window.config.branchAngleMin = window.config.branchAngleMax;
+          document.getElementById('branchAngleMin').value = this.value;
+          document.getElementById('branchAngleMinNumber').value = this.value;
+          document.getElementById('branchAngleMinValue').textContent = this.value + '°';
+        }
+        window.controlPanel.needsUpdate = true;
+      };
+      maxNumber.oninput = function() {
+        let v = parseInt(this.value);
+        if (isNaN(v)) v = 0;
+        if (v < 0) v = 0;
+        if (v > 90) v = 90;
+        window.config.branchAngleMax = v;
+        maxInput.value = v;
+        maxValue.textContent = v + '°';
+        if (window.config.branchAngleMin > window.config.branchAngleMax) {
+          window.config.branchAngleMin = window.config.branchAngleMax;
+          document.getElementById('branchAngleMin').value = v;
+          document.getElementById('branchAngleMinNumber').value = v;
+          document.getElementById('branchAngleMinValue').textContent = v + '°';
+        }
+        window.controlPanel.needsUpdate = true;
+      };
+      maxLabel.appendChild(maxInput);
+      maxLabel.appendChild(maxNumber);
+      maxLabel.appendChild(maxValue);
+      branchAngleInput.parentNode.insertBefore(maxLabel, minLabel.nextSibling);
+    }
   }
 
   // Method to check if an update is needed

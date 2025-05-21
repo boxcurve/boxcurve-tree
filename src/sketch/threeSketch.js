@@ -243,6 +243,7 @@ window.initializeThreeSketch = function() {
   let targetZoom = 1.0;
   let cubesDrawn = 0;
   let renderTime = 0;
+  let prevAutoMove = window.config.autoMove;
 
   // Animation loop
   function animate() {
@@ -267,31 +268,36 @@ window.initializeThreeSketch = function() {
       if (window.config.rotationZ > 180) window.config.rotationZ -= 360;
     }
 
-    // Animate auto-move
-    if (window.config.autoMove) {
-      window.config.movePhase += window.config.moveSpeed * deltaTime;
-      if (window.config.movePhase > Math.PI * 2) window.config.movePhase -= Math.PI * 2;
+    // Detect auto-move toggle ON
+    if (window.config.autoMove && !prevAutoMove) {
       const xRange = 30;
       const yRange = 8;
       const zRange = 100;
-      // Center auto-move around 0 for 3JS (so baseline is always added in updateTree)
       const newX = 0 + xRange * Math.sin(window.config.movePhase);
       const newY = 0 + yRange * Math.cos(window.config.movePhase * 0.3);
       const newZ = 0 + zRange * Math.sin(window.config.movePhase * 0.5);
-      window.config.xPosition = lerp(window.config.xPosition, newX, 0.1);
-      window.config.yPosition = lerp(window.config.yPosition, newY, 0.05);
-      window.config.zPosition = lerp(window.config.zPosition, newZ, 0.1);
+      window.config.xPosition = newX;
+      window.config.yPosition = newY;
+      window.config.zPosition = newZ;
     }
+    prevAutoMove = window.config.autoMove;
 
     // Animate auto-angle
     if (window.config.autoAngle) {
       window.config.anglePhase += window.config.angleSpeed * deltaTime;
       if (window.config.anglePhase > Math.PI * 2) window.config.anglePhase -= Math.PI * 2;
-      const minAngle = 15;
-      const maxAngle = 75;
+      const minAngle = window.config.branchAngleMin;
+      const maxAngle = window.config.branchAngleMax;
       const range = maxAngle - minAngle;
       const newAngle = minAngle + range * (0.5 + 0.5 * Math.sin(window.config.anglePhase));
       window.config.branchAngle = newAngle;
+      // Update control panel UI to reflect oscillation
+      const branchAngleInput = document.getElementById('branchAngle');
+      const branchAngleValue = document.getElementById('branchAngleValue');
+      if (branchAngleInput) branchAngleInput.value = Math.round(window.config.branchAngle);
+      if (branchAngleValue) branchAngleValue.textContent = Math.round(window.config.branchAngle) + '°';
+      // Force tree update/redraw
+      if (window.controlPanel) window.controlPanel.needsUpdate = true;
     }
 
     // Animate auto-depth
