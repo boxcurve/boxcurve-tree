@@ -32,23 +32,12 @@ class ControlPanel {
     }
   }
 
-  // Helper to migrate color strings in config to [r, g, b] arrays
-  migrateConfigColors(config) {
-    ['baseColor', 'brandColor'].forEach(key => {
-      if (typeof config[key] === 'string' && config[key].startsWith('#')) {
-        const arr = hexToRgb(config[key]);
-        if (arr) config[key] = arr;
-      }
-    });
-  }
-
   // Function to load saved preset
   loadSavedPreset() {
     const savedPreset = localStorage.getItem('boxcurveTreePreset');
     if (savedPreset) {
       try {
         const preset = JSON.parse(savedPreset);
-        migrateConfigColors(preset);
         Object.assign(window.config, preset);
         this.updateControlsFromConfig();
       } catch (e) {
@@ -68,18 +57,13 @@ class ControlPanel {
 
   // Function to update all control values from config
   updateControlsFromConfig() {
-    migrateConfigColors(window.config);
     Object.keys(window.config).forEach(key => {
       const element = document.getElementById(key);
       if (element) {
         if (element.type === 'checkbox') {
           element.checked = window.config[key];
         } else if (element.type === 'color') {
-          let color = window.config[key];
-          if (typeof color === 'string' && color.startsWith('#')) {
-            color = hexToRgb(color);
-            window.config[key] = color;
-          }
+          const color = window.config[key];
           element.value = rgbToHex(color);
         } else {
           element.value = window.config[key];
@@ -331,7 +315,6 @@ class ControlPanel {
           try {
             const imported = JSON.parse(evt.target.result);
             if (typeof imported === 'object' && imported !== null) {
-              migrateConfigColors(imported);
               Object.assign(window.config, imported);
               this.updateControlsFromConfig();
               this.needsUpdate = true;
