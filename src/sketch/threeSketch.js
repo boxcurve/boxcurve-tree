@@ -63,8 +63,15 @@ window.initializeThreeSketch = function() {
   const scene = new THREE.Scene();
 
   // Create a camera
-  const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
-  camera.position.set(0, 0, 400);
+  const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 3000);
+  // Estimate the maximum size of the tree (overestimate for safety)
+  const maxTreeSize = window.config.startingSize * Math.pow(window.config.scaleFactor, window.config.maxDepth) * 2 + 200;
+  // Calculate the required camera distance so the whole tree fits in the view
+  const fov = camera.fov * (Math.PI / 180);
+  const fitHeightDistance = maxTreeSize / (2 * Math.tan(fov / 2));
+  const fitWidthDistance = maxTreeSize / (2 * Math.tan(fov / 2) * camera.aspect);
+  const distance = Math.max(fitHeightDistance, fitWidthDistance);
+  camera.position.set(0, 0, distance * 1.2);
 
   // Lighting
   const light = new THREE.DirectionalLight(0xffffff, window.config.lightIntensity / 100);
@@ -78,6 +85,17 @@ window.initializeThreeSketch = function() {
 
   // Store tree root for easy replacement
   let treeRoot = null;
+
+  // Update intermediate colors when base or brand color changes
+  function updateIntermediateColors() {
+    window.config.intermediateColors = [
+      window.config.baseColor,
+      [80, 30, 80],  // Purple
+      [120, 40, 70], // Maroon
+      [180, 60, 60], // Dark Red
+      window.config.brandColor
+    ];
+  }
 
   // Helper: Convert [r,g,b] to hex
   function rgbToHex(rgb) {
@@ -361,6 +379,7 @@ window.initializeThreeSketch = function() {
 
   // Listen for color changes
   window.addEventListener('colorChanged', () => {
+    updateIntermediateColors();
     if (treeRoot) updateTree(0);
   });
 
