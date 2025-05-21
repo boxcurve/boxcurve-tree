@@ -1,7 +1,7 @@
-import React from 'react';
-import { createRoot } from 'react-dom/client';
-import { Canvas, useFrame } from '@react-three/fiber';
-import * as THREE from 'three';
+import React from 'https://cdn.skypack.dev/react@18.2.0?min';
+import { createRoot } from 'https://cdn.skypack.dev/react-dom@18.2.0/client?min';
+import { Canvas, useFrame } from 'https://cdn.skypack.dev/@react-three/fiber?min';
+import * as THREE from 'https://unpkg.com/three@0.155.0/build/three.module.js';
 
 // Utility functions
 function lerp(a, b, t) { return a * (1 - t) + b * t; }
