@@ -257,11 +257,25 @@
         <input type="number" id="startDepthNumber" min="1" max="5" value="2" style="width: 60px; margin-right: 10px;">
         <input type="range" id="startDepth" min="1" max="5" value="2">
       </div>
-      <div class="control-row">
+      <div class="control-row" id="branchAngleRow">
         <span class="control-label">Branch Angle:</span>
         <span class="control-value" id="branchAngleValue">35°</span>
         <input type="number" id="branchAngleNumber" min="10" max="80" value="35" style="width: 60px; margin-right: 10px;">
         <input type="range" id="branchAngle" min="10" max="80" value="35">
+      </div>
+      <div class="control-row" id="branchAngleMinMaxRow" style="display: none; flex-direction: column; gap: 4px; margin-left: 16px;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span class="control-label" style="min-width: 60px;">Min:</span>
+          <span class="control-value" id="branchAngleMinValue">15°</span>
+          <input type="number" id="branchAngleMinNumber" min="0" max="90" value="15" style="width: 48px;">
+          <input type="range" id="branchAngleMin" min="0" max="90" value="15" style="width: 80px;">
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span class="control-label" style="min-width: 60px;">Max:</span>
+          <span class="control-value" id="branchAngleMaxValue">75°</span>
+          <input type="number" id="branchAngleMaxNumber" min="0" max="90" value="75" style="width: 48px;">
+          <input type="range" id="branchAngleMax" min="0" max="90" value="75" style="width: 80px;">
+        </div>
       </div>
       <div class="control-row">
         <span class="control-label">Auto-Change Angle:</span>
