@@ -274,9 +274,10 @@ window.initializeThreeSketch = function() {
       const xRange = 30;
       const yRange = 8;
       const zRange = 100;
-      const newX = 50 + xRange * Math.sin(window.config.movePhase);
-      const newY = 50 + yRange * Math.cos(window.config.movePhase * 0.3);
-      const newZ = zRange * Math.sin(window.config.movePhase * 0.5);
+      // Center auto-move around 0 for 3JS (so baseline is always added in updateTree)
+      const newX = 0 + xRange * Math.sin(window.config.movePhase);
+      const newY = 0 + yRange * Math.cos(window.config.movePhase * 0.3);
+      const newZ = 0 + zRange * Math.sin(window.config.movePhase * 0.5);
       window.config.xPosition = lerp(window.config.xPosition, newX, 0.1);
       window.config.yPosition = lerp(window.config.yPosition, newY, 0.05);
       window.config.zPosition = lerp(window.config.zPosition, newZ, 0.1);

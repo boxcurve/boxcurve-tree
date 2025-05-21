@@ -274,6 +274,63 @@ class ControlPanel {
 
     // Initial update of all controls
     this.updateControlsFromConfig();
+
+    // --- Export/Import Settings Buttons ---
+    const controlPanel = document.getElementById('controlPanel');
+    if (controlPanel) {
+      // Export Button
+      const exportBtn = document.createElement('button');
+      exportBtn.textContent = 'Export Settings';
+      exportBtn.className = 'export-settings-btn';
+      exportBtn.style.marginTop = '16px';
+      exportBtn.onclick = () => {
+        const dataStr = JSON.stringify(window.config, null, 2);
+        const blob = new Blob([dataStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'boxcurve-settings.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      };
+      controlPanel.appendChild(exportBtn);
+
+      // Import Button and hidden file input
+      const importBtn = document.createElement('button');
+      importBtn.textContent = 'Import Settings';
+      importBtn.className = 'import-settings-btn';
+      importBtn.style.marginLeft = '8px';
+      const fileInput = document.createElement('input');
+      fileInput.type = 'file';
+      fileInput.accept = '.json,application/json';
+      fileInput.style.display = 'none';
+      importBtn.onclick = () => fileInput.click();
+      fileInput.onchange = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (evt) => {
+          try {
+            const imported = JSON.parse(evt.target.result);
+            if (typeof imported === 'object' && imported !== null) {
+              Object.assign(window.config, imported);
+              this.updateControlsFromConfig();
+              this.needsUpdate = true;
+              alert('Settings imported successfully!');
+            } else {
+              alert('Invalid settings file.');
+            }
+          } catch (err) {
+            alert('Failed to import settings: ' + err.message);
+          }
+        };
+        reader.readAsText(file);
+      };
+      controlPanel.appendChild(importBtn);
+      controlPanel.appendChild(fileInput);
+    }
   }
 
   // Method to check if an update is needed
