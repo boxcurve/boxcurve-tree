@@ -4,10 +4,211 @@
   <meta charset="UTF-8">
   <title>Interactive Boxcurve Tree</title>
   <link rel="stylesheet" href="src/assets/styles/main.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.155.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.155.0/examples/jsm/",
+      "@react-three/fiber": "https://esm.sh/@react-three/fiber@8.13.7/dev",
+      "react": "https://esm.sh/react@18.2.0/dev",
+      "react-dom": "https://esm.sh/react-dom@18.2.0/dev",
+      "react-dom/client": "https://esm.sh/react-dom@18.2.0/client/dev",
+      "react-dom/": "https://esm.sh/react-dom@18.2.0/"
+    }
+  }
+  </script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.4.0/p5.js"></script>
+  <script src="https://q5js.org/q5.js"></script>
+  <script src="https://cdn.babylonjs.com/babylon.js"></script>
+  <script src="https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js"></script>
   <script type="module" src="src/config/config.js"></script>
   <script type="module" src="src/ui/controlPanel.js"></script>
-  <script type="module" src="src/svg/svgExport.js"></script>
-  <script type="module" src="src/initializeRenderEngine.js"></script>
+  <script src="src/export/pngExporter.js"></script>
+  <script type="module" src="src/export/svgExport.js"></script>
+  <script type="module">
+    // Function to clean up any existing canvas and renderer roots
+    function cleanupCanvas() {
+      // Remove any existing canvas
+      const canvases = document.querySelectorAll('canvas');
+      canvases.forEach(canvas => canvas.remove());
+      
+      // Remove any rendering engine specific root elements
+      const rootIds = ['r3f-root', 'babylon-root', 'three-root'];
+      rootIds.forEach(id => {
+        const root = document.getElementById(id);
+        if (root) root.remove();
+      });
+      
+      // Additional cleanup for React Three Fiber
+      if (window.__r3fInstance) {
+        try {
+          window.__r3fInstance.unmount();
+          delete window.__r3fInstance;
+        } catch (e) {
+          console.warn('Failed to unmount R3F instance:', e);
+        }
+      }
+      
+      // Additional cleanup for Three.js
+      if (window.__threeAnimationFrameId) {
+        cancelAnimationFrame(window.__threeAnimationFrameId);
+        delete window.__threeAnimationFrameId;
+      }
+      
+      if (window.__threeResizeHandler) {
+        window.removeEventListener('resize', window.__threeResizeHandler);
+        delete window.__threeResizeHandler;
+      }
+      
+      if (window.__threeRenderer) {
+        window.__threeRenderer.dispose();
+        delete window.__threeRenderer;
+      }
+      
+      if (window.__threeScene) {
+        delete window.__threeScene;
+      }
+      
+      // Additional cleanup for R3F implementation (which now uses Three.js directly)
+      if (window.__r3fAnimationFrameId) {
+        cancelAnimationFrame(window.__r3fAnimationFrameId);
+        delete window.__r3fAnimationFrameId;
+      }
+      
+      if (window.__r3fResizeHandler) {
+        window.removeEventListener('resize', window.__r3fResizeHandler);
+        delete window.__r3fResizeHandler;
+      }
+      
+      if (window.__r3fRenderer) {
+        window.__r3fRenderer.dispose();
+        delete window.__r3fRenderer;
+      }
+      
+      if (window.__r3fScene) {
+        delete window.__r3fScene;
+      }
+      
+      console.log('Cleaned up existing renderers');
+    }
+    
+    // Function to initialize the selected rendering engine
+    function initializeEngine(engine) {
+      console.log(`Initializing ${engine} renderer`);
+      
+      // Clean up before initializing any engine
+      cleanupCanvas();
+      
+      // Save the engine selection to localStorage
+      localStorage.setItem('renderEngine', engine);
+      window.config.renderEngine = engine;
+      
+      switch (engine) {
+        case 'q5':
+          import('./src/sketch/q5Sketch.js')
+            .then(() => {
+              console.log('q5Sketch module loaded and assumed to be initialized');
+            })
+            .catch(err => {
+              console.error('Error loading q5Sketch module:', err);
+              document.body.innerHTML += '<div style="color:red;background:black;padding:20px;position:fixed;top:0;left:0;right:0;z-index:9999">Failed to load Q5 sketch module: ' + err.message + '</div>';
+            });
+          break;
+  
+        case 'r3f':
+          // Load R3F sketch via script tag
+          console.log('Loading r3fSketch module via script tag');
+          const r3fScript = document.createElement('script');
+          r3fScript.type = 'module';
+          r3fScript.src = 'src/sketch/r3fSketch.js';
+          r3fScript.onload = () => {
+            console.log('r3fSketch module loaded');
+            if (window.initializeR3fSketch) {
+              window.initializeR3fSketch();
+            } else {
+              console.error('initializeR3fSketch function not found');
+            }
+          };
+          r3fScript.onerror = (err) => {
+            console.error('Error loading r3fSketch script:', err);
+            document.body.innerHTML += '<div style="color:red;background:black;padding:20px;position:fixed;top:0;left:0;right:0;z-index:9999">Failed to load r3f sketch script</div>';
+          };
+          document.body.appendChild(r3fScript);
+          break;
+  
+        case '3js':
+          import('./src/sketch/threeSketch.js')
+            .then(module => {
+              console.log('threeSketch module loaded');
+              if (window.initializeThreeSketch) {
+                window.initializeThreeSketch();
+              } else {
+                console.error('initializeThreeSketch function not found');
+              }
+            })
+            .catch(err => {
+              console.error('Error loading or initializing threeSketch:', err);
+              document.body.innerHTML += '<div style="color:red;background:black;padding:20px;position:fixed;top:0;left:0;right:0;z-index:9999">Failed to load or initialize Three.js sketch module: ' + err.message + '</div>';
+            });
+          break;
+  
+        case 'babylon':
+          import('./src/sketch/babylonSketch.js')
+            .then(module => {
+              console.log('babylonSketch module loaded');
+              if (window.initializeBabylonSketch) {
+                window.initializeBabylonSketch();
+              } else {
+                console.error('initializeBabylonSketch function not found');
+              }
+            })
+            .catch(err => {
+              console.error('Error loading or initializing babylonSketch:', err);
+              document.body.innerHTML += '<div style="color:red;background:black;padding:20px;position:fixed;top:0;left:0;right:0;z-index:9999">Failed to load or initialize Babylon.js sketch module: ' + err.message + '</div>';
+            });
+          break;
+  
+        case 'p5':
+        default:
+          import('./src/sketch/p5Sketch.js')
+            .then(module => {
+              console.log('p5Sketch module loaded');
+              if (module.initializeSketch) {
+                module.initializeSketch();
+              } else {
+                console.error('initializeSketch function not found in p5Sketch module');
+              }
+            })
+            .catch(err => {
+              console.error('Error loading or initializing p5Sketch:', err);
+              document.body.innerHTML += '<div style="color:red;background:black;padding:20px;position:fixed;top:0;left:0;right:0;z-index:9999">Failed to load or initialize P5 sketch module: ' + err.message + '</div>';
+            });
+          break;
+      }
+    }
+    
+    // Wait for DOM to be loaded before setting up event listeners
+    document.addEventListener('DOMContentLoaded', function() {
+      // Add event listener to detect rendering engine change
+      const renderEngineSelect = document.getElementById('renderEngine');
+      if (renderEngineSelect) {
+        renderEngineSelect.addEventListener('change', function() {
+          console.log('Render engine changed to:', this.value);
+          initializeEngine(this.value);
+        });
+        
+        // Set the select value to match the current engine
+        renderEngineSelect.value = window.config.renderEngine;
+      }
+    });
+    
+    // Clean up before initializing
+    cleanupCanvas();
+    
+    // Initialize the selected engine
+    const engine = window.config.renderEngine;
+    initializeEngine(engine);
+  </script>
 </head>
 <body>
   <div class="content">
@@ -33,9 +234,11 @@
     <div class="control-group">
       <label for="renderEngine" class="control-label">Render Engine</label>
       <select id="renderEngine" class="control-input">
-        <option value="babylon">babylon</option>
+        <option value="p5">p5</option>
+        <option value="q5">q5</option>
         <option value="3js">3js</option>
         <option value="r3f">r3f</option>
+        <option value="babylon">babylon</option>
       </select>
     </div>
     
@@ -60,11 +263,25 @@
         <input type="number" id="startDepthNumber" min="1" max="5" value="2" style="width: 60px; margin-right: 10px;">
         <input type="range" id="startDepth" min="1" max="5" value="2">
       </div>
-      <div class="control-row">
+      <div class="control-row" id="branchAngleRow">
         <span class="control-label">Branch Angle:</span>
         <span class="control-value" id="branchAngleValue">35°</span>
         <input type="number" id="branchAngleNumber" min="10" max="80" value="35" style="width: 60px; margin-right: 10px;">
         <input type="range" id="branchAngle" min="10" max="80" value="35">
+      </div>
+      <div class="control-row" id="branchAngleMinMaxRow" style="display: none; flex-direction: column; gap: 4px; margin-left: 16px;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span class="control-label" style="min-width: 60px;">Min:</span>
+          <span class="control-value" id="branchAngleMinValue">15°</span>
+          <input type="number" id="branchAngleMinNumber" min="0" max="90" value="15" style="width: 48px;">
+          <input type="range" id="branchAngleMin" min="0" max="90" value="15" style="width: 80px;">
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span class="control-label" style="min-width: 60px;">Max:</span>
+          <span class="control-value" id="branchAngleMaxValue">75°</span>
+          <input type="number" id="branchAngleMaxNumber" min="0" max="90" value="75" style="width: 48px;">
+          <input type="range" id="branchAngleMax" min="0" max="90" value="75" style="width: 80px;">
+        </div>
       </div>
       <div class="control-row">
         <span class="control-label">Auto-Change Angle:</span>
@@ -275,17 +492,88 @@
     <div class="control-group">
       <h4>Export</h4>
       <div class="control-row">
-        <span class="control-label">Quality:</span>
-        <select id="exportQuality">
-          <option value="standard">Standard</option>
-          <option value="high">High Resolution</option>
+        <button id="exportSVG" class="export-button">Export</button>
+        <select id="exportFormat" class="control-input" style="margin-left: 10px;">
+          <option value="svg">SVG</option>
+          <option value="png">PNG</option>
         </select>
-      </div>
-      <div class="control-row">
-        <button id="exportSVG" class="export-button">Export as SVG</button>
+        <select id="exportQuality" class="control-input" style="margin-left: 10px;">
+          <optgroup label="Favicon & Browser Icons">
+            <option value="favicon-16">16 × 16 px</option>
+            <option value="favicon-32">32 × 32 px</option>
+            <option value="favicon-48">48 × 48 px</option>
+          </optgroup>
+          <optgroup label="UI Icons & Interface Elements">
+            <option value="ui-16">16 × 16 px (system icon)</option>
+            <option value="ui-24">24 × 24 px (toolbar icon)</option>
+            <option value="ui-32">32 × 32 px (button icon)</option>
+            <option value="ui-48">48 × 48 px (large interface icon)</option>
+            <option value="ui-64">64 × 64 px (dashboard icon)</option>
+          </optgroup>
+          <optgroup label="Responsive Assets (Retina & Hi-DPI)">
+            <option value="retina-1x">100 × 100 px (1× baseline)</option>
+            <option value="retina-2x">200 × 200 px (2×)</option>
+            <option value="retina-3x">300 × 300 px (3×)</option>
+          </optgroup>
+          <optgroup label="Hero/Banner & Full-Bleed Headers">
+            <option value="hero-1920x1080">1920 × 1080 px (full-HD)</option>
+            <option value="hero-1600x600">1600 × 600 px (wide banner)</option>
+            <option value="hero-2048x512">2048 × 512 px (ultra-wide header)</option>
+            <option value="hero-2560x1440">2560 × 1440 px (1440p widescreen)</option>
+          </optgroup>
+          <optgroup label="Web Thumbnails & Previews">
+            <option value="thumb-150">150 × 150 px (small gallery thumb)</option>
+            <option value="thumb-300x200">300 × 200 px (article preview)</option>
+            <option value="thumb-320x180">320 × 180 px (video preview)</option>
+            <option value="thumb-400x225">400 × 225 px (medium preview)</option>
+          </optgroup>
+          <optgroup label="Social-Media & Open-Graph">
+            <option value="og-1200x630">1200 × 630 px (FB/Twitter link share)</option>
+            <option value="og-1024x512">1024 × 512 px (Twitter summary card)</option>
+            <option value="og-1080x1080">1080 × 1080 px (Instagram square post)</option>
+            <option value="og-1080x1350">1080 × 1350 px (Instagram portrait)</option>
+            <option value="og-1080x566">1080 × 566 px (Instagram landscape)</option>
+            <option value="og-1128x191">1128 × 191 px (LinkedIn cover photo)</option>
+            <option value="og-820x312">820 × 312 px (Facebook cover photo)</option>
+            <option value="og-1500x500">1500 × 500 px (Twitter header)</option>
+          </optgroup>
+          <optgroup label="Digital Advertising Banners">
+            <option value="ad-300x250">300 × 250 px (medium rectangle)</option>
+            <option value="ad-728x90">728 × 90 px (leaderboard)</option>
+            <option value="ad-970x250">970 × 250 px (billboard)</option>
+            <option value="ad-160x600">160 × 600 px (wide skyscraper)</option>
+            <option value="ad-320x50">320 × 50 px (mobile banner)</option>
+            <option value="ad-300x50">300 × 50 px (small mobile banner)</option>
+          </optgroup>
+          <optgroup label="Video Production Stills & Thumbnails">
+            <option value="video-1280x720">1280 × 720 px (HD thumbnail)</option>
+            <option value="video-1920x1080">1920 × 1080 px (full-HD still)</option>
+            <option value="video-3840x2160">3840 × 2160 px (4K still)</option>
+          </optgroup>
+          <optgroup label="Presentation & Slide Decks">
+            <option value="slide-1920x1080">1920 × 1080 px (16:9 widescreen)</option>
+            <option value="slide-1280x720">1280 × 720 px (16:9 standard)</option>
+            <option value="slide-1024x768">1024 × 768 px (4:3 classic)</option>
+          </optgroup>
+          <optgroup label="Print & Storyboard Panels (300 DPI)">
+            <option value="print-8.5x11">2550 × 3300 px (8.5 × 11 in)</option>
+            <option value="print-11x17">3300 × 5100 px (11 × 17 in)</option>
+            <option value="print-24x36">7200 × 10800 px (24 × 36 in)</option>
+          </optgroup>
+          <optgroup label="3D & VR Panoramas">
+            <option value="vr-4096x2048">4096 × 2048 px (equirectangular)</option>
+            <option value="vr-8192x4096">8192 × 4096 px (high-res panorama)</option>
+          </optgroup>
+          <optgroup label="Animation & Motion-Graphics Overlays">
+            <option value="overlay-1920x1080">1920 × 1080 px (alpha-overlay)</option>
+            <option value="overlay-3840x2160">3840 × 2160 px (4K overlay)</option>
+          </optgroup>
+          <option value="standard">Window Size</option>
+          <option value="high">High (2x Window)</option>
+        </select>
         <span id="exportStatus" class="export-status"></span>
+      </div>
     </div>
-  </div>
   </div>
 </body>
 </html>
