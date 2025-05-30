@@ -106,6 +106,9 @@ window.initializeThreeSketch = function() {
   function getColor(depth, scrollProgress) {
     let fillColor;
     switch(window.config.fillType) {
+      case 'outline':
+        fillColor = window.config.brandColor;
+        break;
       case 'solid':
         fillColor = (depth === 0) ? window.config.baseColor : window.config.brandColor;
         break;

@@ -159,8 +159,8 @@ window.presets = {
     brandColor: [240, 78, 35], // Boxcurve Orange #F04E23
     fillType: 'outline',
     strokeWeight: 4,
-    xPosition: 50,
-    yPosition: 73,
+    xPosition: 0,
+    yPosition: 0,
     zPosition: 0,
     autoMove: false,
     moveSpeed: 0,

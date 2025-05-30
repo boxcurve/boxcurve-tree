@@ -9,10 +9,11 @@
     "imports": {
       "three": "https://unpkg.com/three@0.155.0/build/three.module.js",
       "three/addons/": "https://unpkg.com/three@0.155.0/examples/jsm/",
-      "@react-three/fiber": "https://cdn.skypack.dev/@react-three/fiber?min",
-      "react": "https://cdn.skypack.dev/react@18.2.0?min",
-      "react-dom": "https://cdn.skypack.dev/react-dom@18.2.0?min",
-      "react-dom/": "https://cdn.skypack.dev/react-dom@18.2.0/"
+      "@react-three/fiber": "https://esm.sh/@react-three/fiber@8.13.7/dev",
+      "react": "https://esm.sh/react@18.2.0/dev",
+      "react-dom": "https://esm.sh/react-dom@18.2.0/dev",
+      "react-dom/client": "https://esm.sh/react-dom@18.2.0/client/dev",
+      "react-dom/": "https://esm.sh/react-dom@18.2.0/"
     }
   }
   </script>
@@ -115,19 +116,24 @@
           break;
   
         case 'r3f':
-          import('./src/sketch/r3fSketch.js')
-            .then(module => {
-              console.log('r3fSketch module loaded');
-              if (window.initializeR3fSketch) {
-                window.initializeR3fSketch();
-              } else {
-                console.error('initializeR3fSketch function not found');
-              }
-            })
-            .catch(err => {
-              console.error('Error loading or initializing r3fSketch:', err);
-              document.body.innerHTML += '<div style="color:red;background:black;padding:20px;position:fixed;top:0;left:0;right:0;z-index:9999">Failed to load or initialize r3f sketch module: ' + err.message + '</div>';
-            });
+          // Load R3F sketch via script tag
+          console.log('Loading r3fSketch module via script tag');
+          const r3fScript = document.createElement('script');
+          r3fScript.type = 'module';
+          r3fScript.src = 'src/sketch/r3fSketch.js';
+          r3fScript.onload = () => {
+            console.log('r3fSketch module loaded');
+            if (window.initializeR3fSketch) {
+              window.initializeR3fSketch();
+            } else {
+              console.error('initializeR3fSketch function not found');
+            }
+          };
+          r3fScript.onerror = (err) => {
+            console.error('Error loading r3fSketch script:', err);
+            document.body.innerHTML += '<div style="color:red;background:black;padding:20px;position:fixed;top:0;left:0;right:0;z-index:9999">Failed to load r3f sketch script</div>';
+          };
+          document.body.appendChild(r3fScript);
           break;
   
         case '3js':
