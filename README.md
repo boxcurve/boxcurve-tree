@@ -257,332 +257,198 @@ Refer to the "Known Issues and TODOs" section in the original `README.md` (if av
 
 MIT License - Feel free to use and modify for your own projects.
 
+# BoxCurve Background
 
+A standalone JavaScript library for creating animated Pythagoras tree fractal backgrounds using Three.js. This self-contained script can be easily dropped into any website to add a beautiful, scroll-responsive fractal background.
 
-**CHANGE PLAN
+## Features
 
+- **Scroll-responsive animation**: Tree grows and zooms as users scroll
+- **Auto-rotation**: Optional smooth rotation animation
+- **Customizable colors**: Support for solid, outline, and gradient fill types
+- **Performance optimized**: Efficient rendering and memory management
+- **Responsive design**: Automatically adapts to window resizing
+- **Easy integration**: Single JavaScript file with minimal setup
 
-# BoxCurve Fractal Tree Enhancements - Implementation Plan
+## Quick Start
 
-## Overview
-This document outlines planned enhancements to the BoxCurve Fractal Tree visualization, focusing on expanded mathematical variations, user settings persistence, and improved customization options.
+### 1. Basic Usage
 
-## Enhancements
-
-### 1. Triangle Angle Variations
-Add support for different triangle angle configurations in the Pythagoras tree:
-
-- **Classic isosceles tree** (default 45°-45°-90°)
-- **Special case** (30°-30°-120°) that creates constant-sized squares
-- **Custom angle settings** for both symmetric and asymmetric trees
-- **UI controls** to switch between and configure these variations
-
-```html
-<div class="control-group">
-  <h4>Triangle Variations</h4>
-  <div class="control-row">
-    <span class="control-label">Triangle Type:</span>
-    <select id="triangleType">
-      <option value="classic">Classic (45°-45°-90°)</option>
-      <option value="special">Special (30°-30°-120°)</option>
-      <option value="custom">Custom Angles</option>
-      <option value="asymmetric">Asymmetric</option>
-    </select>
-  </div>
-  
-  <div id="customAngles" style="display: none;">
-    <div class="control-row">
-      <span class="control-label">Left Angle:</span>
-      <span class="control-value" id="leftAngleValue">45°</span>
-      <input type="number" id="leftAngleNumber" min="5" max="85" value="45">
-      <input type="range" id="leftAngle" min="5" max="85" value="45">
-    </div>
-    <div class="control-row">
-      <span class="control-label">Right Angle:</span>
-      <span class="control-value" id="rightAngleValue">45°</span>
-      <input type="number" id="rightAngleNumber" min="5" max="85" value="45">
-      <input type="range" id="rightAngle" min="5" max="85" value="45">
-    </div>
-  </div>
-</div>
-```
-
-### 2. Oblique Trees
-Implement oblique Pythagoras trees with configurable skewness:
-
-- **Skewness parameter** (φ) that affects rotation and scaling factors
-- **Logarithmic spiral** emergence through angle relationships
-- **UI control** for adjusting the oblique angle
+Include Three.js and the BoxCurve background script in your HTML:
 
 ```html
-<div class="control-row">
-  <span class="control-label">Oblique Angle (φ):</span>
-  <span class="control-value" id="obliqueAngleValue">0°</span>
-  <input type="number" id="obliqueAngleNumber" min="0" max="45" value="0">
-  <input type="range" id="obliqueAngle" min="0" max="45" value="0">
-</div>
+<!DOCTYPE html>
+<html>
+<head>
+    <title>My Website</title>
+</head>
+<body>
+    <!-- Your content here -->
+    
+    <!-- Three.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
+    
+    <!-- Three.js Addons for proper line rendering (optional but recommended) -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.158.0/examples/js/lines/LineSegments2.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.158.0/examples/js/lines/LineMaterial.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.158.0/examples/js/lines/LineSegmentsGeometry.js"></script>
+    
+    <!-- BoxCurve Background -->
+    <script src="boxcurvebackground.js"></script>
+</body>
+</html>
 ```
 
-### 3. Randomization Features
-Add randomization to create more naturalistic tree forms:
+The background will automatically initialize when the page loads with the classic preset (brown trunk, green branches, auto-rotation enabled).
 
-- **Angle variation** for more organic branching
-- **Scale variation** for diverse branch sizes
-- **Random branch flips** to create asymmetric patterns
-- **UI controls** to enable and configure randomization
+### 2. Custom Configuration
 
-```html
-<div class="control-row">
-  <span class="control-label">Enable Randomization:</span>
-  <input type="checkbox" id="enableRandomization">
-</div>
-
-<div id="randomizationControls" style="display: none;">
-  <div class="control-row">
-    <span class="control-label">Angle Variation:</span>
-    <span class="control-value" id="angleVariationValue">5°</span>
-    <input type="number" id="angleVariationNumber" min="0" max="30" value="5">
-    <input type="range" id="angleVariation" min="0" max="30" value="5">
-  </div>
-  <div class="control-row">
-    <span class="control-label">Scale Variation:</span>
-    <span class="control-value" id="scaleVariationValue">0.1</span>
-    <input type="number" id="scaleVariationNumber" min="0" max="0.5" step="0.05" value="0.1">
-    <input type="range" id="scaleVariation" min="0" max="0.5" step="0.05" value="0.1">
-  </div>
-  <div class="control-row">
-    <span class="control-label">Random Branch Flips:</span>
-    <input type="checkbox" id="randomBranchFlips">
-  </div>
-</div>
-```
-
-### 4. Angle Oscillation Controls
-Improve the auto-angle feature with configurable ranges:
-
-- **Min/Max oscillation range** with the BoxCurve logo angle (37°) as maximum
-- **Smooth oscillation** between the configured min and max values
-- **UI controls** for setting the ranges
-
-```html
-<div class="control-row">
-  <span class="control-label">Min Angle Range:</span>
-  <span class="control-value" id="minAngleRangeValue">17°</span>
-  <input type="number" id="minAngleRangeNumber" min="5" max="60" value="17">
-  <input type="range" id="minAngleRange" min="5" max="60" value="17">
-</div>
-<div class="control-row">
-  <span class="control-label">Max Angle Range:</span>
-  <span class="control-value" id="maxAngleRangeValue">37°</span>
-  <input type="number" id="maxAngleRangeNumber" min="30" max="85" value="37">
-  <input type="range" id="maxAngleRange" min="30" max="85" value="37">
-</div>
-```
-
-### 5. Local Settings Storage
-Implement persistent user settings with localStorage:
-
-- **Auto-save** current configuration
-- **Named presets** that users can save/load/delete
-- **Last-used settings** restored on page load
-- **Settings management UI**
-
-```html
-<div class="control-group">
-  <h4>Saved Settings</h4>
-  <div class="control-row">
-    <span class="control-label">Preset Name:</span>
-    <input type="text" id="settingPresetName" placeholder="My Custom Setting">
-    <button id="saveSettings" class="settings-button">Save</button>
-  </div>
-  <div class="control-row">
-    <span class="control-label">Load Preset:</span>
-    <select id="savedPresetsSelector">
-      <option value="">-- Select a saved preset --</option>
-      <!-- Dynamically populated options -->
-    </select>
-    <button id="loadSettings" class="settings-button">Load</button>
-    <button id="deleteSettings" class="settings-button">Delete</button>
-  </div>
-</div>
-```
-
-### 6. Settings Export/Import
-Add functionality to share settings across devices/users:
-
-- **Export** current settings or all presets as JSON
-- **Import** previously exported settings
-- **Validation** of imported settings files
-- **Export/Import UI** controls
-
-```html
-<div class="control-group">
-  <h4>Export/Import Settings</h4>
-  <div class="control-row">
-    <span class="control-label">Export:</span>
-    <select id="exportTypeSelector">
-      <option value="current">Current Settings</option>
-      <option value="all">All Saved Presets</option>
-      <option value="selected">Selected Preset Only</option>
-    </select>
-    <button id="exportSettings" class="settings-button">Export</button>
-  </div>
-  <div class="control-row">
-    <span class="control-label">Import:</span>
-    <input type="file" id="importFileInput" accept=".json">
-    <button id="importSettings" class="settings-button">Import</button>
-  </div>
-</div>
-```
-
-## Implementation Details
-
-### Core Algorithm Changes
-
-The `drawTriangle` function needs substantial updates to support these variations:
+For custom settings, create your own instance:
 
 ```javascript
-function drawTriangle(p1, p2, depth, angle, mirror, scrollProgress) {
-  let angle1, angle2;
-  
-  // Apply randomization if enabled
-  let randomAngleOffset = 0;
-  let randomScaleFactor = 1.0;
-  
-  if (window.config.enableRandomization) {
-    randomAngleOffset = (Math.random() * 2 - 1) * window.config.angleVariation;
-    randomScaleFactor = 1.0 + (Math.random() * 2 - 1) * window.config.scaleVariation;
+// Wait for DOM to load
+document.addEventListener('DOMContentLoaded', () => {
+    const background = new BoxCurveBackground({
+        // Tree structure
+        maxDepth: 15,
+        branchAngle: 60,
+        startingSize: 120,
+        
+        // Colors
+        baseColor: [139, 0, 0],      // Dark red trunk
+        brandColor: [255, 215, 0],   // Gold branches
+        fillType: 'gradient',        // 'solid', 'outline', or 'gradient'
+        
+        // Animation
+        autoRotate: false,
+        autoAngle: true,             // Animate branch angle
+        rotationSpeed: 0.3,
+        
+        // Zoom and growth
+        maxZoom: 4.0,
+        growthStart: 10,             // Start growing at 10% scroll
+        growthEnd: 90                // Finish growing at 90% scroll
+    });
     
-    // Random branch flips
-    if (window.config.randomBranchFlips && Math.random() > 0.5) {
-      mirror = !mirror;
-    }
-  }
-  
-  // Handle different triangle types
-  if (window.config.triangleType === 'classic') {
-    // Use the existing branchAngle parameter (45-45-90 triangle)
-    angle1 = p.PI * ((90 - angle) / 180);
-    angle2 = p.PI * (angle / 180);
-  } 
-  else if (window.config.triangleType === 'special') {
-    // 30-30-120 special case
-    angle1 = p.PI * (30 / 180);
-    angle2 = p.PI * (30 / 180);
-  }
-  else if (window.config.triangleType === 'custom' || window.config.triangleType === 'asymmetric') {
-    // Use custom angles
-    angle1 = p.PI * (window.config.leftAngle / 180);
-    angle2 = p.PI * (window.config.rightAngle / 180);
-  }
-  
-  // Apply the random angle variation
-  angle1 += p.PI * (randomAngleOffset / 180);
-  angle2 += p.PI * (randomAngleOffset / 180);
-  
-  // Apply mirroring if needed
-  if (mirror && window.config.triangleType !== 'asymmetric') {
-    [angle1, angle2] = [angle2, angle1];
-  }
-  
-  // Apply oblique angle (skewness) if specified
-  if (window.config.obliqueAngle > 0) {
-    const phi = p.PI * (window.config.obliqueAngle / 180);
-    
-    // Modify angles based on oblique angle
-    angle1 = angle1 + phi;
-    angle2 = angle2 - phi;
-    
-    // Adjust scaling based on oblique angle
-    randomScaleFactor *= Math.cos(phi);
-  }
-  
-  // Continue with existing triangle calculation logic...
-}
+    background.init();
+});
 ```
 
-### Configuration Updates
+### 3. Container-specific Usage
 
-Add these new parameters to the configuration object:
+To render the background in a specific container instead of full-screen:
 
 ```javascript
-window.config = {
-  // Existing parameters...
-  
-  // Branch angle oscillation settings
-  branchAngle: 37,    // BoxCurve logo angle
-  minAngleRange: 17,  // Minimum oscillation angle
-  maxAngleRange: 37,  // Maximum (BoxCurve angle)
-  
-  // Triangle variation settings
-  triangleType: 'classic', // classic, special, custom, asymmetric
-  leftAngle: 45,
-  rightAngle: 45,
-  obliqueAngle: 0,
-  
-  // Randomization settings
-  enableRandomization: false,
-  angleVariation: 5,
-  scaleVariation: 0.1,
-  randomBranchFlips: false,
-  
-  // Remaining parameters...
-};
+const background = new BoxCurveBackground();
+background.init('my-container-id');
 ```
 
-### Settings Storage Model
+## Configuration Options
 
-The localStorage structure for saved settings:
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `maxDepth` | number | 12 | Maximum recursion depth of the fractal |
+| `startDepth` | number | 1 | Starting depth when scroll is at 0% |
+| `branchAngle` | number | 45 | Angle between branches in degrees |
+| `startingSize` | number | 100 | Size of the initial square |
+| `scaleFactor` | number | 0.8 | Scale reduction per depth level |
+| `baseColor` | array | [139, 69, 19] | RGB color for trunk/base |
+| `brandColor` | array | [34, 139, 34] | RGB color for branches |
+| `fillType` | string | 'solid' | 'solid', 'outline', or 'gradient' |
+| `autoRotate` | boolean | true | Enable automatic rotation |
+| `rotationSpeed` | number | 0.5 | Speed of auto-rotation |
+| `autoAngle` | boolean | false | Animate branch angle |
+| `autoMove` | boolean | false | Animate position |
+| `maxZoom` | number | 3.0 | Maximum zoom level at full scroll |
+| `growthStart` | number | 20 | Scroll % where growth begins |
+| `growthEnd` | number | 80 | Scroll % where growth completes |
+| `enableLighting` | boolean | true | Enable 3D lighting effects |
+| `lightIntensity` | number | 80 | Light intensity (0-100) |
+| `pixelDepth` | number | 20 | 3D depth of each cube |
+
+## API Methods
+
+### `updateConfig(newConfig)`
+Update configuration options at runtime:
 
 ```javascript
-{
-  version: "1.0",               // For future compatibility
-  lastUsed: "preset-123456",    // ID of last used preset
-  currentSettings: { /*...*/ }, // Auto-saved current settings
-  presets: {
-    "preset-123456": {
-      name: "My Custom Tree",
-      timestamp: 1621234567890,
-      settings: { /*...*/ }
-    },
-    // Additional saved presets
-  }
-}
+background.updateConfig({
+    baseColor: [255, 0, 0],
+    autoRotate: false,
+    branchAngle: 30
+});
 ```
 
-## Implementation Steps
+### `destroy()`
+Clean up resources and remove the background:
 
-1. **Update Configuration**
-   - Add new parameters to default config
-   - Update preset definitions
+```javascript
+background.destroy();
+```
 
-2. **Extend the UI**
-   - Add new control sections to the panel
-   - Style new controls to match existing design
+## Examples
 
-3. **Enhance Core Algorithm**
-   - Update `drawTriangle` function to support variations
-   - Modify auto-angle oscillation to use min/max range
+### Classic Forest Theme
+```javascript
+new BoxCurveBackground({
+    baseColor: [101, 67, 33],    // Brown trunk
+    brandColor: [34, 139, 34],   // Forest green
+    autoRotate: true,
+    fillType: 'solid'
+});
+```
 
-4. **Implement Settings Storage**
-   - Add functions for saving/loading settings
-   - Create UI for managing saved presets
-   - Setup auto-save functionality
+### Ocean Theme
+```javascript
+new BoxCurveBackground({
+    baseColor: [25, 25, 112],    // Navy blue
+    brandColor: [0, 206, 209],   // Turquoise
+    fillType: 'gradient',
+    autoAngle: true,
+    branchAngle: 35
+});
+```
 
-5. **Add Export/Import**
-   - Implement JSON export function
-   - Add file import with validation
-   - Create UI for export/import operations
+### Autumn Theme
+```javascript
+new BoxCurveBackground({
+    baseColor: [139, 69, 19],    // Brown
+    brandColor: [255, 140, 0],   // Orange
+    fillType: 'gradient',
+    maxDepth: 10,
+    autoRotate: true,
+    rotationSpeed: 0.3
+});
+```
 
-6. **Test Different Combinations**
-   - Verify all variations work as expected
-   - Test settings persistence across page reloads
-   - Ensure export/import functions correctly
+## Browser Support
 
-## Notes
+- Chrome 57+
+- Firefox 51+
+- Safari 11+
+- Edge 16+
 
-- All UI changes should maintain the existing visual style
-- Settings persistence should be unobtrusive but reliable
-- Error handling should be comprehensive, especially for import/export
-- Oscillation should center around the BoxCurve logo angle (37°)
-- The 30°-30°-120° case should be properly implemented to demonstrate the constant-square-size property
+Requires WebGL support for Three.js rendering.
+
+## Dependencies
+
+- Three.js (r158 or later)
+- Three.js Line Addons (optional but recommended for better outline rendering):
+  - LineSegments2
+  - LineMaterial
+  - LineSegmentsGeometry
+
+## Performance Notes
+
+- The fractal complexity increases exponentially with `maxDepth`
+- For mobile devices, consider using `maxDepth: 10` or lower
+- The background automatically disposes of geometry and materials to prevent memory leaks
+- Rendering performance scales with screen resolution
+
+## License
+
+This project is open source and available under the MIT License.
+
+## Contributing
+
+Feel free to submit issues, feature requests, or pull requests to improve the BoxCurve background library.

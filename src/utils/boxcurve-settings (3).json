@@ -1,0 +1,76 @@
+{
+  "maxDepth": 8,
+  "startDepth": 2,
+  "renderEngine": "3js",
+  "branchAngle": 38.540219034078305,
+  "branchAngleMin": 37,
+  "branchAngleMax": 54,
+  "autoAngle": true,
+  "angleSpeed": 0.3,
+  "anglePhase": 5.323871621020864,
+  "scaleFactor": 0.7,
+  "rotationX": 0,
+  "rotationY": 85.3618499998754,
+  "rotationZ": 148.45394999992965,
+  "autoRotate": true,
+  "rotationSpeed": 0.7,
+  "maxZoom": 1.1,
+  "zoomSpeed": 0.1,
+  "growthStart": 2,
+  "growthEnd": 100,
+  "baseColor": [
+    240,
+    78,
+    35
+  ],
+  "brandColor": [
+    240,
+    78,
+    35
+  ],
+  "intermediateColors": [
+    [
+      240,
+      78,
+      35
+    ],
+    [
+      80,
+      30,
+      80
+    ],
+    [
+      120,
+      40,
+      70
+    ],
+    [
+      180,
+      60,
+      60
+    ],
+    [
+      240,
+      78,
+      35
+    ]
+  ],
+  "fillType": "outline",
+  "strokeWeight": 2,
+  "xPosition": -6.846132941766266,
+  "yPosition": 0.9442956506873252,
+  "zPosition": 21.775574440180783,
+  "autoMove": true,
+  "moveSpeed": 0.3,
+  "movePhase": 4.16862346409595,
+  "startingSize": 120,
+  "pixelDepth": 14.268230093411823,
+  "autoDepth": true,
+  "depthPhase": 6.209942849740361,
+  "depthByLevel": true,
+  "lightAngleX": 45,
+  "lightAngleY": 45,
+  "lightIntensity": 80,
+  "enableLighting": true,
+  "name": "Classic Tree"
+}

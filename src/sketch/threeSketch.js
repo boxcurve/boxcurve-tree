@@ -109,6 +109,10 @@ window.initializeThreeSketch = function() {
       case 'solid':
         fillColor = (depth === 0) ? window.config.baseColor : window.config.brandColor;
         break;
+      case 'outline':
+        // For outline, use baseColor for all depths to ensure consistency
+        fillColor = window.config.baseColor;
+        break;
       case 'gradient':
       default:
         const colorIndex = constrain(map(depth, 0, window.config.maxDepth, 0, window.config.intermediateColors.length - 1), 0, window.config.intermediateColors.length - 1);
@@ -286,11 +290,20 @@ window.initializeThreeSketch = function() {
       if (window.config.rotationZ > 180) window.config.rotationZ -= 360;
     }
 
-    // Detect auto-move toggle ON
-    if (window.config.autoMove && !prevAutoMove) {
-      const xRange = 30;
-      const yRange = 8;
-      const zRange = 100;
+    // Animate auto-movement
+    if (window.config.autoMove && window.config.moveSpeed > 0) {
+      // Continuously increment the move phase for smooth animation
+      window.config.movePhase += window.config.moveSpeed * deltaTime;
+      
+      // Keep phase within 0 to 2π to prevent overflow
+      if (window.config.movePhase > Math.PI * 2) {
+        window.config.movePhase -= Math.PI * 2;
+      }
+      
+      // Reduced movement ranges for more subtle animation
+      const xRange = 8;   // Reduced from 30 to 8
+      const yRange = 3;   // Reduced from 8 to 3  
+      const zRange = 25;  // Reduced from 100 to 25
       const newX = 0 + xRange * Math.sin(window.config.movePhase);
       const newY = 0 + yRange * Math.cos(window.config.movePhase * 0.3);
       const newZ = 0 + zRange * Math.sin(window.config.movePhase * 0.5);
