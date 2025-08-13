@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 
 function lerp(a, b, t) {
   return a * (1 - t) + b * t;
@@ -60,83 +63,176 @@ function rgbToHex(rgb) {
   return rgb;
 }
 
-function createBoxcurveTree(scene, config, scrollProgress, depth, size, position) {
-  // Recursive tree rendering
-  if (depth >= config.maxDepth) return;
+// Helper: Get color hex for a given depth (gradient, solid, etc)
+function getColor(depth, scrollProgress, config) {
+  let fillColor;
+  switch(config.fillType) {
+    case 'solid':
+      fillColor = (depth === 0) ? config.baseColor : config.brandColor;
+      break;
+    case 'outline':
+      fillColor = config.brandColor;
+      break;
+    case 'sidewalls':
+      fillColor = (depth === 0) ? config.baseColor : config.brandColor;
+      break;
+    case 'gradient':
+    default:
+      const colorIndex = constrain(map(depth, 0, config.maxDepth, 0, config.intermediateColors.length - 1), 0, config.intermediateColors.length - 1);
+      const lowerIndex = Math.floor(colorIndex);
+      const upperIndex = Math.ceil(colorIndex);
+      const blendFactor = colorIndex - lowerIndex;
+      if (lowerIndex === upperIndex) {
+        fillColor = config.intermediateColors[lowerIndex];
+      } else {
+        fillColor = [
+          lerp(config.intermediateColors[lowerIndex][0], config.intermediateColors[upperIndex][0], blendFactor),
+          lerp(config.intermediateColors[lowerIndex][1], config.intermediateColors[upperIndex][1], blendFactor),
+          lerp(config.intermediateColors[lowerIndex][2], config.intermediateColors[upperIndex][2], blendFactor)
+        ];
+      }
+      break;
+  }
+  return (fillColor[0] << 16) | (fillColor[1] << 8) | fillColor[2];
+}
+
+// These are set inside initializeR3fSketch and captured by closures
+let treeRoot;
+
+function getCurrentDepth(scrollProgress, config) {
+  const normalizedScroll = constrain(
+    map(scrollProgress * 100, config.growthStart, config.growthEnd, 0, 1),
+    0, 1
+  );
+  return Math.floor(map(normalizedScroll, 0, 1, config.startDepth, config.maxDepth));
+}
+
+// Draw a cube following the threeSketch/p5Sketch approach and add to treeRoot
+function drawCube(p1, p2, depth, scrollProgress, config) {
+  // Calculate the other two points of the square (following p5Sketch logic)
+  const p1_to_p2 = [p1[0] - p2[0], p1[1] - p2[1]];
+  const p1_to_p4 = [-p1_to_p2[1], p1_to_p2[0]];
   
-  // Calculate points for the current square
-  const [x, y, z] = position;
+  const p3 = [p2[0] + p1_to_p4[0], p2[1] + p1_to_p4[1]];
+  const p4 = [p1[0] + p1_to_p4[0], p1[1] + p1_to_p4[1]];
   
-  // Calculate style
+  // Get style based on settings
   const style = getStyle(depth, scrollProgress, config);
   
-  // Lighting/shading
-  let shadeFactor = 1.0;
-  if (config.enableLighting) {
-    const lightX = (config.lightAngleX * Math.PI) / 180;
-    const lightY = (config.lightAngleY * Math.PI) / 180;
-    const lightDirZ = Math.cos(lightY) * Math.cos(lightX);
-    const lightIntensityFactor = config.lightIntensity / 100;
-    shadeFactor = 0.3 + 0.7 * Math.max(0, lightDirZ) * lightIntensityFactor;
+  // Calculate actual depth based on settings
+  let actualDepth = config.pixelDepth;
+  
+  // Vary depth by level if enabled
+  if (config.depthByLevel) {
+    actualDepth = config.pixelDepth * Math.pow(config.scaleFactor, depth);
   }
   
-  // Fill color
-  let color = style.fill ? new THREE.Color(
-    style.fill[0] * shadeFactor / 255,
-    style.fill[1] * shadeFactor / 255, 
-    style.fill[2] * shadeFactor / 255
-  ) : new THREE.Color(1, 1, 1);
+  // Calculate dimensions
+  const width = Math.sqrt(p1_to_p2[0] * p1_to_p2[0] + p1_to_p2[1] * p1_to_p2[1]);
+  const height = width; // Square
   
-  // Geometry
-  const half = size / 2;
-  const geometry = new THREE.PlaneGeometry(size, size);
-  const material = new THREE.MeshStandardMaterial({ 
-    color: color,
-    side: THREE.DoubleSide
-  });
+  // Build a group positioned at the centroid so rotation is around the center
+  const centerX = (p1[0] + p2[0] + p3[0] + p4[0]) / 4;
+  const centerY = (p1[1] + p2[1] + p3[1] + p4[1]) / 4;
+  const angleZ = Math.atan2(p2[1] - p1[1], p2[0] - p1[0]);
+  const cubeGroup = new THREE.Group();
+  cubeGroup.position.set(centerX, centerY, 0);
+  cubeGroup.rotation.z = angleZ;
+
+  const colorHex = getColor(depth, scrollProgress, config);
+
+  if (config.fillType === 'outline') {
+    const geo = new THREE.BoxGeometry(width, height, actualDepth);
+    const edges = new THREE.EdgesGeometry(geo);
+    const lsGeo = new LineSegmentsGeometry().fromEdgesGeometry(edges);
+    const mat = new LineMaterial({
+      color: colorHex,
+      linewidth: config.strokeWeight,
+      worldUnits: true
+    });
+    mat.resolution.set(window.innerWidth, window.innerHeight);
+    const lines = new LineSegments2(lsGeo, mat);
+    lines.position.set(0, 0, -actualDepth / 2);
+    cubeGroup.add(lines);
+  } else {
+    const geo = new THREE.BoxGeometry(width, height, actualDepth);
+    const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.4, metalness: 0.1 });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(0, 0, -actualDepth / 2);
+    cubeGroup.add(mesh);
+  }
+
+  // Add to the current tree group
+  treeRoot.add(cubeGroup);
   
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.position.set(x, y, z);
-  scene.add(mesh);
+  // Return the top edge points for next level (match threeSketch: [p3, p4])
+  return [p3, p4];
+}
+
+// Compute the two child coordinate sets for next branches (mirror threeSketch)
+function drawTriangle(p1, p2, scrollProgress, config) {
+  const angle = config.branchAngle;
+  const a1 = Math.PI * ((90 - angle) / 180);
+  const a2 = Math.PI * (angle / 180);
+  const a3 = Math.PI - a1 - a2;
+  const vx = p2[0] - p1[0];
+  const vy = p2[1] - p1[1];
+  const len12 = Math.hypot(vx, vy);
+  const len13 = len12 * Math.sin(a2) / Math.sin(a3);
+  const eq1 = p1[0] * vx + p1[1] * vy + len13 * len12 * Math.cos(a1);
+  const eq2 = p2[1] * vx - p2[0] * vy + len13 * len12 * Math.sin(a1);
+  const factor = 1 / (len12 * len12);
+  const x3 = factor * (vx * eq1 - vy * eq2);
+  const y3 = factor * (vy * eq1 + vx * eq2);
+  const p3 = [x3, y3];
+  return [[p3, p1], [p2, p3]];
+}
+
+// Recursively generate the tree (align with threeSketch)
+function generateTree(coordSet, depth, maxDepth, scrollProgress, config) {
+  if (depth >= maxDepth) return;
   
-  // Recursion for branches
+  const [p1, p2] = coordSet;
+  
+  // Draw the cube for this branch
+  const cubeCoordSet = drawCube(p1, p2, depth, scrollProgress, config);
+  
+  // Calculate next squares
+  const size = Math.sqrt((p1[0] - p2[0]) ** 2 + (p1[1] - p2[1]) ** 2);
   const nextSize = size * config.scaleFactor;
   
-  // Calculate branch points
-  const angle = config.branchAngle;
-  const angleRad = (angle * Math.PI) / 180;
+  // Draw the triangle for branch connection
+  const triangleCoordSets = drawTriangle(cubeCoordSet[0], cubeCoordSet[1], scrollProgress, config);
   
-  // p1 and p2 are the top left and top right corners
-  const p1 = [x - half, y - half, z];
-  const p2 = [x + half, y - half, z];
-  
-  // Calculate branch positions
-  const dx = p2[0] - p1[0];
-  const dy = p2[1] - p1[1];
-  const length = Math.sqrt(dx * dx + dy * dy);
-  
-  // Left branch
-  const leftBranch = [
-    p1[0] + length * Math.cos(angleRad),
-    p1[1] + length * Math.sin(angleRad),
-    z
-  ];
-  
-  // Right branch
-  const rightBranch = [
-    p2[0] + length * Math.cos(-angleRad),
-    p2[1] + length * Math.sin(-angleRad),
-    z
-  ];
-  
-  // Recursively create branches
-  createBoxcurveTree(scene, config, scrollProgress, depth + 1, nextSize, leftBranch);
-  createBoxcurveTree(scene, config, scrollProgress, depth + 1, nextSize, rightBranch);
+  // Continue with recursion for next branches
+  triangleCoordSets.forEach(nextSet => {
+    generateTree(nextSet, depth + 1, maxDepth, scrollProgress, config);
+  });
 }
 
 // This function has been replaced with direct Three.js implementation
 
 window.initializeR3fSketch = function() {
+  // Establish a baseline orientation unique to r3f so controls read as 0
+  if (window.config.renderEngine === 'r3f') {
+    window.r3fBaseline = {
+      rotationX: 180, // flip to match requested orientation
+      rotationY: 0,
+      rotationZ: 0,
+      xPosition: 0,
+      yPosition: 0,
+      zPosition: 0
+    };
+    Object.assign(window.config, {
+      rotationX: 0,
+      rotationY: 0,
+      rotationZ: 0
+    });
+    if (window.controlPanel) {
+      window.controlPanel.updateControlsFromConfig();
+      window.controlPanel.needsUpdate = true;
+    }
+  }
   // Remove any existing canvas
   const canvases = document.querySelectorAll('canvas');
   canvases.forEach(canvas => canvas.remove());
@@ -166,9 +262,14 @@ window.initializeR3fSketch = function() {
   // Create a scene
   const scene = new THREE.Scene();
   
-  // Create a camera
-  const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 2000);
-  camera.position.set(0, 0, 800);
+  // Create a camera and fit distance similar to threeSketch
+  const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 3000);
+  const maxTreeSize = window.config.startingSize * Math.pow(window.config.scaleFactor, window.config.maxDepth) * 2 + 200;
+  const fov = camera.fov * (Math.PI / 180);
+  const fitHeightDistance = maxTreeSize / (2 * Math.tan(fov / 2));
+  const fitWidthDistance = maxTreeSize / (2 * Math.tan(fov / 2) * camera.aspect);
+  const distance = Math.max(fitHeightDistance, fitWidthDistance);
+  camera.position.set(0, 0, distance * 1.2);
   
   // Add lights
   const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
@@ -180,8 +281,9 @@ window.initializeR3fSketch = function() {
   
   // Animation loop
   let animationFrameId;
-  let lastTime = 0;
   let scrollProgress = 0;
+  let zoomFactor = 1.0;
+  let treeGroupContainer = null;
   
   function animate(time) {
     animationFrameId = requestAnimationFrame(animate);
@@ -191,17 +293,15 @@ window.initializeR3fSketch = function() {
     const currentScroll = window.scrollY;
     scrollProgress = constrain(currentScroll / maxScroll, 0, 1);
     
-    // Clear scene for redraw
-    while(scene.children.length > 0) {
-      const obj = scene.children[0];
-      scene.remove(obj);
-      if (obj.geometry) obj.geometry.dispose();
-      if (obj.material) obj.material.dispose();
+    // Remove previous tree group if present
+    if (treeGroupContainer) {
+      scene.remove(treeGroupContainer);
+      treeGroupContainer.traverse(obj => {
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) obj.material.dispose();
+      });
+      treeGroupContainer = null;
     }
-    
-    // Add lights back
-    scene.add(ambientLight);
-    scene.add(directionalLight);
     
     // Get current config
     const config = window.config;
@@ -223,13 +323,52 @@ window.initializeR3fSketch = function() {
     const zoomFactor = map(scrollProgress, 0, 1, 1.0, config.maxZoom);
     
     // Create tree group
-    const treeGroup = new THREE.Group();
-    treeGroup.position.set(xPos, yPos, zPos);
-    treeGroup.scale.set(zoomFactor, zoomFactor, zoomFactor);
-    scene.add(treeGroup);
+    treeGroupContainer = new THREE.Group();
+    treeGroupContainer.position.set(xPos, yPos, zPos);
+    treeGroupContainer.scale.set(zoomFactor, zoomFactor, zoomFactor);
+    scene.add(treeGroupContainer);
     
-    // Create tree
-    createBoxcurveTree(scene, config, scrollProgress, 0, config.startingSize, [0, 0, 0]);
+    // Update intermediate colors when needed
+    if (!config.intermediateColors) {
+      config.intermediateColors = [
+        config.baseColor,
+        [80, 30, 80],  // Purple
+        [120, 40, 70], // Maroon
+        [180, 60, 60], // Dark Red
+        config.brandColor
+      ];
+    }
+    
+    // Calculate current depth based on scroll progress (reuse existing normalizedScrollProgress)
+    const currentDepth = getCurrentDepth(scrollProgress, config);
+    
+    // Seed points for initial square (flip y to match p5/threeSketch orientation)
+    const size = config.startingSize;
+    const p1 = [-size / 2, size / 2];
+    const p2 = [ size / 2, size / 2];
+    
+    // Prepare a fresh root group for this frame's tree
+    treeRoot = new THREE.Group();
+    treeGroupContainer.add(treeRoot);
+    
+    // Generate tree using proper Pythagoras geometry
+    generateTree([p1, p2], 0, currentDepth, scrollProgress, config);
+
+    // Auto-rotation logic (like threeSketch)
+    if (window.config.autoRotate) {
+      window.config.rotationY += window.config.rotationSpeed * 15 * (1/60);
+      window.config.rotationZ += window.config.rotationSpeed * 5 * (1/60);
+      if (window.config.rotationY > 180) window.config.rotationY -= 360;
+      if (window.config.rotationZ > 180) window.config.rotationZ -= 360;
+    }
+
+    // Apply rotations: baseline + user config
+    const rotXDeg = (window.r3fBaseline?.rotationX || 0) + window.config.rotationX;
+    const rotYDeg = (window.r3fBaseline?.rotationY || 0) + window.config.rotationY;
+    const rotZDeg = (window.r3fBaseline?.rotationZ || 0) + window.config.rotationZ;
+    treeRoot.rotation.x = THREE.MathUtils.degToRad(rotXDeg);
+    treeRoot.rotation.y = THREE.MathUtils.degToRad(rotYDeg);
+    treeRoot.rotation.z = THREE.MathUtils.degToRad(rotZDeg);
     
     // Render
     renderer.render(scene, camera);

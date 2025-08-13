@@ -496,7 +496,7 @@ class SVGExporter {
     // From the top edge (p1, p2), find the midpoint. Project two new scaled-down top edges from here.
     const midPoint = scale3(add3(p1, p2), 0.5);
     const dir = normalize3(sub3(p2, p1)); // Direction of the current top edge
-    const normal = normalize3(cross3(dir, vec3(0,0,1))); // Normal to the top edge, in XY plane of the edge
+    let normal = normalize3(cross3(dir, vec3(0,0,1))); // Normal to the top edge, in XY plane of the edge
     if (length3(normal) < 0.0001) normal = normalize3(cross3(dir, vec3(0,1,0)));
 
     const angleRad = angle * Math.PI / 180;
