@@ -1,4 +1,7 @@
 {
+  "name": "boxcurve-tree",
+  "version": "1.0.0",
+  "private": true,
   "dependencies": {
     "@babylonjs/core": "^8.4.0",
     "@babylonjs/gui": "^8.4.0",
@@ -8,7 +11,13 @@
     "react-dom": "^18.2.0",
     "three": "^0.155.0"
   },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.0.0",
+    "vite": "^4.3.0"
+  },
   "scripts": {
-    "build": "echo 'No build step required - static HTML/JS application'"
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
   }
 }
