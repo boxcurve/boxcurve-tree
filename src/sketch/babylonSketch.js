@@ -62,11 +62,8 @@ function getColor(depth, scrollProgress, config) {
     case 'outline':
       fillColor = config.brandColor;
       break;
-    case 'sidewalls':
-      fillColor = (depth === 0) ? config.baseColor : config.brandColor;
-      break;
-    case 'gradient':
-    default:
+    case 'wireframe':
+      // Use gradient colors for wireframe to get nice alternating colors
       const colorIndex = constrain(map(depth, 0, config.maxDepth, 0, config.intermediateColors.length - 1), 0, config.intermediateColors.length - 1);
       const lowerIndex = Math.floor(colorIndex);
       const upperIndex = Math.ceil(colorIndex);
@@ -78,6 +75,25 @@ function getColor(depth, scrollProgress, config) {
           lerp(config.intermediateColors[lowerIndex][0], config.intermediateColors[upperIndex][0], blendFactor),
           lerp(config.intermediateColors[lowerIndex][1], config.intermediateColors[upperIndex][1], blendFactor),
           lerp(config.intermediateColors[lowerIndex][2], config.intermediateColors[upperIndex][2], blendFactor)
+        ];
+      }
+      break;
+    case 'sidewalls':
+      fillColor = (depth === 0) ? config.baseColor : config.brandColor;
+      break;
+    case 'gradient':
+    default:
+      const gradientColorIndex = constrain(map(depth, 0, config.maxDepth, 0, config.intermediateColors.length - 1), 0, config.intermediateColors.length - 1);
+      const gradientLowerIndex = Math.floor(gradientColorIndex);
+      const gradientUpperIndex = Math.ceil(gradientColorIndex);
+      const gradientBlendFactor = gradientColorIndex - gradientLowerIndex;
+      if (gradientLowerIndex === gradientUpperIndex) {
+        fillColor = config.intermediateColors[gradientLowerIndex];
+      } else {
+        fillColor = [
+          lerp(config.intermediateColors[gradientLowerIndex][0], config.intermediateColors[gradientUpperIndex][0], gradientBlendFactor),
+          lerp(config.intermediateColors[gradientLowerIndex][1], config.intermediateColors[gradientUpperIndex][1], gradientBlendFactor),
+          lerp(config.intermediateColors[gradientLowerIndex][2], config.intermediateColors[gradientUpperIndex][2], gradientBlendFactor)
         ];
       }
       break;
@@ -190,6 +206,21 @@ function drawCube(p1, p2, depth, scrollProgress, config, scene) {
     lineSystem.parent = cubeGroup;
     
     box.dispose(); // We only need the edges, not the box
+  } else if (config.fillType === 'wireframe') {
+    // Create wireframe box with crosses - the original "error" that looked good!
+    console.log('Babylon: Creating wireframe box with color:', colorHex);
+    const box = BABYLON.MeshBuilder.CreateBox('wireframeBox' + Math.random(), 
+      { width: size, height: size, depth: d }, scene);
+    box.position = new BABYLON.Vector3(0, 0, -d / 2);
+    box.parent = cubeGroup;
+    
+    // Create full wireframe material with crosses
+    const mat = new BABYLON.StandardMaterial('wireframeMat' + Math.random(), scene);
+    mat.wireframe = true; // This creates the crosses!
+    mat.diffuseColor = rgbToBabylonColor(colorHex);
+    mat.specularColor = BABYLON.Color3.Black();
+    box.material = mat;
+    console.log('Babylon: Wireframe box created');
   } else {
     // Create solid box
     const box = BABYLON.MeshBuilder.CreateBox('solidBox' + Math.random(), 
@@ -348,7 +379,7 @@ window.initializeBabylonSketch = function() {
     // Create state hash to detect changes (excluding auto-rotation values)
     const currentState = {
       depth: currentDepth,
-      fillType: config.fillType,
+      fillType: config.fillType, // This should trigger rebuild when changed
       branchAngle: Math.round(config.branchAngle * 100), // Round to avoid float precision issues
       startingSize: Math.round(config.startingSize),
       xPos: Math.round(config.xPosition),
@@ -483,13 +514,19 @@ window.initializeBabylonSketch = function() {
     throttledUpdate();
   });
   
-  // Poll for config changes much less frequently
+  // Listen for fillType changes directly
+  const fillTypeSelect = document.getElementById('fillType');
+  if (fillTypeSelect) {
+    fillTypeSelect.addEventListener('change', () => {
+      console.log('Babylon: FillType changed, forcing update');
+      setTimeout(updateScene, 50); // Small delay to ensure config is updated
+    });
+  }
+
+  // Poll for config changes more frequently to catch fillType changes
   const configInterval = setInterval(() => {
-    // Only update if not auto-rotating to avoid conflicts
-    if (!window.config?.autoRotate) {
-      updateScene();
-    }
-  }, 1000);
+    updateScene(); // Always check for changes, including fillType
+  }, 100);
   
   // Cleanup function for when renderer is switched
   window.cleanupBabylonSketch = function() {
