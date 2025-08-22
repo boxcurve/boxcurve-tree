@@ -33,3 +33,6 @@ override.tf.json
 .terraformrc
 terraform.rc
 .DS_Store
+
+# Ignore the .gitignore file itself
+.gitignore
